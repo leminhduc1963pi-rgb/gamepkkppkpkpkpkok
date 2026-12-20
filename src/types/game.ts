@@ -250,6 +250,7 @@ export interface HudSnapshot {
   lockedTargetName: string | null;
   motionBlurStrength: number;
   movementCooldowns: number[];
+  aerialFlipCooldowns?: [number, number, number, number];
   gamepadConnected: boolean;
   // COMBAT MOVEMENT REVOLUTION Telemetry
   weaponStyleLabel: string;

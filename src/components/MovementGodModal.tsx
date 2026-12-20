@@ -216,7 +216,7 @@ export function MovementGodModal({
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-                  {SUPERMAN_10_SKILLS.filter((sk) => sk.id !== 'FLASH_BLINK').map((sk, idx) => {
+                  {SUPERMAN_10_SKILLS.map((sk, idx) => {
                     const catIdx = MOVEMENT_CATEGORIES.findIndex((c) => c.id === sk.category);
                     const cd = catIdx >= 0 ? cooldowns[catIdx] || 0 : 0;
                     return (

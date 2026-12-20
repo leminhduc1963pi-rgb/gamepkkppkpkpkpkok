@@ -205,6 +205,7 @@ const INITIAL_HUD: HudSnapshot = {
   lockedTargetName: null,
   motionBlurStrength: 0,
   movementCooldowns: [],
+  aerialFlipCooldowns: [0, 0, 0, 0],
   gamepadConnected: false,
   weaponStyleLabel: 'Thần Kiếm Cổ Ngữ',
   combatMoveName: null,
@@ -1589,7 +1590,7 @@ function GameAppInner() {
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-1">
-                {SUPERMAN_10_SKILLS.filter((sk) => sk.id !== 'FLASH_BLINK').map((sk, idx) => {
+                {SUPERMAN_10_SKILLS.map((sk, idx) => {
                   const catIdx = MOVEMENT_CATEGORIES.findIndex((c) => c.id === sk.category);
                   const cd = catIdx >= 0 ? hud.movementCooldowns[catIdx] || 0 : 0;
                   const isActive =
@@ -1636,17 +1637,41 @@ function GameAppInner() {
                   Móc [U]
                 </button>
                 <button
+                  onClick={() => engineRef.current?.triggerMovementCategory('aerial_spin')}
+                  className="px-2 py-0.5 rounded bg-[#1a1510] hover:bg-[#2a2117] border border-[#8a7243]/60 text-[10px] font-bold text-[#efe6cf]"
+                >
+                  Xoay Không [-]
+                </button>
+                <button
                   onClick={() => engineRef.current?.triggerMovementCategory('spiral_flight')}
                   className="px-2 py-0.5 rounded bg-[#1a1510] hover:bg-[#2a2117] border border-[#8a7243]/60 text-[10px] font-bold text-[#efe6cf]"
                 >
-                  Bay Xoắn
+                  Bay Xoắn [\]
                 </button>
-                <button
-                  onClick={() => engineRef.current?.triggerAerialFlip()}
-                  className="px-2 py-0.5 rounded bg-sky-950/80 hover:bg-sky-800/80 border border-sky-400/70 text-[10px] font-bold text-sky-200"
-                >
-                  Nhào Lộn [V]
-                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1 pt-0.5">
+                {([
+                  { kind: 'forward' as const, idx: 0, label: 'Lộn Tiến', hotkey: 'V', cls: 'bg-sky-950/85 hover:bg-sky-800/80 border-sky-400/70 text-sky-200' },
+                  { kind: 'backflip_kick' as const, idx: 1, label: 'Đá Xoáy Ngược', hotkey: ';', cls: 'bg-rose-950/85 hover:bg-rose-800/80 border-rose-400/70 text-rose-200' },
+                  { kind: 'barrel_roll_slash' as const, idx: 2, label: 'Lăn Xoắn Chém', hotkey: "'", cls: 'bg-purple-950/85 hover:bg-purple-800/80 border-purple-400/70 text-purple-200' },
+                  { kind: 'triple_sky_flip' as const, idx: 3, label: 'Tam Liên Không', hotkey: '/', cls: 'bg-amber-950/85 hover:bg-amber-800/80 border-amber-400/70 text-amber-200' },
+                ]).map((fl) => {
+                  const cd = hud.aerialFlipCooldowns?.[fl.idx] ?? 0;
+                  return (
+                    <button
+                      key={fl.kind}
+                      onClick={() => engineRef.current?.triggerAerialFlip(fl.kind)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors flex items-center justify-between gap-1 ${
+                        cd > 0 ? 'bg-[#13100d] text-[#8d7d60] border-[#8a7243]/35' : fl.cls
+                      }`}
+                    >
+                      <span className="truncate">{fl.label}</span>
+                      <span className="font-mono-tabular shrink-0 text-[9px] opacity-90">
+                        {cd > 0 ? `${cd.toFixed(1)}s` : `[${fl.hotkey}]`}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

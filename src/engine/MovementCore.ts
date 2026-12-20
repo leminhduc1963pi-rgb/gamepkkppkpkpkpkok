@@ -168,7 +168,7 @@ export type MovementActionKey =
 export type MovementKeybinds = Record<MovementActionKey, string>;
 
 export const DEFAULT_MOVEMENT_KEYBINDS: MovementKeybinds = {
-  sprint: 'KeyV', // Note: ShiftLeft is dodge or sprint hold; KeyV / ShiftLeft both supported in engine
+  sprint: 'Equal', // ShiftLeft handles dodge/sprint hold; Equal triggers Siêu Bứt Tốc without conflicting with Nhào Lộn [V]
   jump: 'Space',
   flight: 'KeyX',
   dash: 'ShiftLeft',
@@ -194,7 +194,7 @@ export const MOVEMENT_ACTION_LABELS: Record<MovementActionKey, string> = {
 };
 
 export const MOVEMENT_CATEGORIES: MovementCategoryMeta[] = [
-  { index: 0, id: 'super_speed', nameVi: 'Siêu Tốc Độ', nameEn: 'Super Speed', shortTag: 'TỐC', defaultHotkeyHint: 'Shift/V', comboExamples: ['Sprint + Jump', 'Slide + Super Speed'] },
+  { index: 0, id: 'super_speed', nameVi: 'Siêu Tốc Độ', nameEn: 'Super Speed', shortTag: 'TỐC', defaultHotkeyHint: 'Shift/=', comboExamples: ['Sprint + Jump', 'Slide + Super Speed'] },
   { index: 1, id: 'free_flight', nameVi: 'Bay Tự Do', nameEn: 'Free Flight', shortTag: 'PHI', defaultHotkeyHint: 'X', comboExamples: ['Jump + Flight', 'Flight + Spiral'] },
   { index: 2, id: 'super_jump', nameVi: 'Siêu Nhảy', nameEn: 'Super Jump', shortTag: 'DƯỢC', defaultHotkeyHint: 'Space', comboExamples: ['Sprint + Jump', 'Jump + Flight'] },
   { index: 3, id: 'parkour_master', nameVi: 'Bậc Thầy Parkour', nameEn: 'Parkour Master', shortTag: 'VƯỢT', defaultHotkeyHint: 'Space/Wall', comboExamples: ['Wall Run + Jump', 'Parkour + Slide'] },

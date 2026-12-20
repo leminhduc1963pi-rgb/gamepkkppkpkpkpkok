@@ -213,7 +213,6 @@ export class GameEngine {
   private dprMediaQuery: MediaQueryList | null = null;
   private movementKeybinds: MovementKeybinds = {
     ...DEFAULT_MOVEMENT_KEYBINDS,
-    sprint: 'ShiftLeft',
   };
   private sprintToggle = false;
   private gamepadConnected = false;
@@ -252,7 +251,9 @@ export class GameEngine {
   private dodgeCooldown = 0;
   private aerialFlipTimer = 0;
   private aerialFlipDuration = 0.56;
-  private aerialFlipCooldown = 0;
+  private aerialFlipCooldowns: [number, number, number, number] = [0, 0, 0, 0];
+  private aerialFlipKind: 'forward' | 'backflip_kick' | 'barrel_roll_slash' | 'triple_sky_flip' = 'forward';
+  private aerialFlipSlamFired = false;
   private aerialFlipDir = new THREE.Vector3();
   private comboStep = 0;
   private comboResetTimer = 0;
@@ -519,7 +520,7 @@ export class GameEngine {
                     ? 'dissipation'
                     : null;
       if (mapped) {
-        this.audio.director.skills.playSkillDefinitionStage(mapped, def, targetPos);
+        this.audio.director.playSkillDefinitionStage(mapped, def, targetPos);
       }
     });
 
@@ -548,6 +549,9 @@ export class GameEngine {
     return new MovementEngine(this.terrain, this.vfx, {
       onPlaySfx: (kind, pos) => {
         this.audio.playMovementSfx(kind, pos);
+      },
+      onPlayMovementAction: (action, pos) => {
+        this.audio.director.playMovementAction(action, undefined, { worldPos: pos });
       },
       onCameraShake: (intensity, duration) => this.triggerShake(intensity, duration),
       onComboTrigger: (_label, _colorHex, _pos) => {
@@ -628,6 +632,11 @@ export class GameEngine {
       onShake: (intensity, duration) => this.triggerShake(intensity, duration),
       onPlaySfx: (kind, worldPos) => this.dispatchSfx(kind, worldPos),
       onWeaponAudio: (caster, event, worldPos, opts) => {
+        const isSwingOnly = event === 'light_attack' || event === 'fast_swing';
+        if (isSwingOnly && !caster.isPlayer && caster.id !== this.focusedFighterId) {
+          const distSq = this.camera.position.distanceToSquared(worldPos);
+          if (!Number.isFinite(distSq) || distSq > 22 * 22) return;
+        }
         const family = resolveWeaponFamily(caster.charDef.weapon, caster.charDef.charClass);
         this.audio.director.playWeaponEvent(event, family, {
           worldPos,
@@ -635,6 +644,7 @@ export class GameEngine {
           comboStep: opts?.comboStep,
           swingSpeed: opts?.swingSpeed,
           material: opts?.material,
+          ...(isSwingOnly && !caster.isPlayer ? { impactForce: 0.65, throttleMs: 140 } : {}),
         });
         if (caster.isPlayer && (event === 'heavy_attack' || event === 'ultimate_attack' || event === 'ground_slash')) {
           this.voice.playEffortGrunt(
@@ -681,7 +691,11 @@ export class GameEngine {
             effect: skill.effect,
             isUltimate: skill.category9 === 'ultimate',
             pitchScale: skill.definition.audio.pitchScale,
+            bassGain: skill.definition.audio.bassGain,
             skillName: skill.name,
+            skillId: skill.skillId,
+            slot: skill.slot,
+            category9: skill.category9,
           },
           pos,
         );
@@ -996,8 +1010,20 @@ export class GameEngine {
       this.tryJump();
     } else if (e.code === kb.dash || e.code === 'ShiftRight') {
       this.tryDodge();
-    } else if (e.code === 'KeyV' || e.code === 'KeyZ') {
-      this.triggerAerialFlip();
+    } else if (e.code === 'KeyV') {
+      this.triggerAerialFlip('forward');
+    } else if (e.code === 'Semicolon') {
+      this.triggerAerialFlip('backflip_kick');
+    } else if (e.code === 'Quote') {
+      this.triggerAerialFlip('barrel_roll_slash');
+    } else if (e.code === 'Slash') {
+      this.triggerAerialFlip('triple_sky_flip');
+    } else if (e.code === 'Equal' || (kb.sprint !== 'ShiftLeft' && kb.sprint !== 'ShiftRight' && e.code === kb.sprint)) {
+      this.executeSupermanMovement('SUPER_DASH');
+    } else if (e.code === 'Minus') {
+      this.triggerMovementCategory('aerial_spin');
+    } else if (e.code === 'Backslash') {
+      this.triggerMovementCategory('spiral_flight');
     } else if (e.code === kb.flight) {
       this.triggerMovementCategory('free_flight');
     } else if (e.code === kb.slide) {
@@ -2042,7 +2068,6 @@ export class GameEngine {
   }
 
   public executeSupermanMovement(id: SupermanSkillId, ignoreCooldown = false): boolean {
-    if (id === 'FLASH_BLINK') return false;
     const p = this.playerFighter;
     if (!p || p.dead) return false;
     const nearest = this.findNearestHostileForPlayer(110);
@@ -2099,7 +2124,7 @@ export class GameEngine {
   }
 
   public resetMovementKeybinds() {
-    this.movementKeybinds = { ...DEFAULT_MOVEMENT_KEYBINDS, sprint: 'ShiftLeft' };
+    this.movementKeybinds = { ...DEFAULT_MOVEMENT_KEYBINDS };
     this.saveState.settings.movementKeybinds = { ...this.movementKeybinds };
     this.saveState = persistRpgSaveState(this.saveState);
   }
@@ -2206,16 +2231,34 @@ export class GameEngine {
     this.triggerBanterWithVoice(p, 'dodge', 2);
   }
 
-  public triggerAerialFlip(): boolean {
+  public triggerAerialFlip(
+    kind: 'forward' | 'backflip_kick' | 'barrel_roll_slash' | 'triple_sky_flip' = 'forward',
+  ): boolean {
     const p = this.playerFighter;
-    if (!p || p.dead || this.aerialFlipCooldown > 0 || this.stamina < 12) return false;
-    this.stamina -= 12;
-    this.aerialFlipCooldown = 0.9;
-    this.aerialFlipTimer = this.aerialFlipDuration;
-    p.invulnTimer = Math.max(p.invulnTimer, 0.68);
+    const idx =
+      kind === 'forward' ? 0 : kind === 'backflip_kick' ? 1 : kind === 'barrel_roll_slash' ? 2 : 3;
+    const staminaCost = idx === 3 ? 18 : idx === 2 ? 14 : 12;
+    if (!p || p.dead || this.aerialFlipCooldowns[idx] > 0 || this.stamina < staminaCost) return false;
+    this.stamina -= staminaCost;
+
+    const specs = [
+      { cd: 0.9, dur: 0.56, inv: 0.68, vy: 17.5, fwd: 26, color: 0x38bdf8, spark: 0x7dd3fc, action: 'frontflip' as const, label: 'Nhào Lộn Tiến', dmgMult: 0, rad: 0, eff: 'none' as const },
+      { cd: 1.3, dur: 0.62, inv: 0.74, vy: 15.5, fwd: -18, color: 0xf43f5e, spark: 0xfbbf24, action: 'backflip_kick' as const, label: 'Lộn Ngược Đá Xoáy', dmgMult: 1.55, rad: 5.8, eff: 'airborne' as const },
+      { cd: 1.6, dur: 0.58, inv: 0.72, vy: 11.5, fwd: 36, color: 0xa855f7, spark: 0x34d399, action: 'barrel_roll_slash' as const, label: 'Lăn Xoắn Phá Không', dmgMult: 1.85, rad: 6.2, eff: 'stun' as const },
+      { cd: 2.4, dur: 0.78, inv: 0.9, vy: 23.5, fwd: 22, color: 0xf59e0b, spark: 0xfef08a, action: 'triple_sky_flip' as const, label: 'Tam Liên Hoàn Không', dmgMult: 2.45, rad: 8.0, eff: 'stun' as const },
+    ];
+    const spec = specs[idx];
+
+    this.aerialFlipCooldowns[idx] = spec.cd;
+    this.aerialFlipKind = kind;
+    this.aerialFlipDuration = spec.dur;
+    this.aerialFlipTimer = spec.dur;
+    this.aerialFlipSlamFired = false;
+    p.invulnTimer = Math.max(p.invulnTimer, spec.inv);
     p.pendingSkill = null;
     p.combatMove = null;
     p.combatMoveAnim = 'none';
+    p.activeSkillName = spec.label;
 
     if (this._moveDir.lengthSq() > 0.01) {
       this.aerialFlipDir.copy(this._moveDir).normalize();
@@ -2228,22 +2271,48 @@ export class GameEngine {
     m.grounded = false;
     m.coyoteTimer = 0;
     this.coyoteTimer = 0;
-    m.vy = Math.max(m.vy, 17.5);
-    m.vx = this.aerialFlipDir.x * 26;
-    m.vz = this.aerialFlipDir.z * 26;
+    m.vy = Math.max(m.vy, spec.vy);
+    m.vx = this.aerialFlipDir.x * spec.fwd;
+    m.vz = this.aerialFlipDir.z * spec.fwd;
     p.animState = 'jump';
     p.animTimer = 0;
     p.rig.root.rotation.order = 'YXZ';
 
-    this.vfx.spawnShockwave(p.pos.x, p.pos.y + 0.35, p.pos.z, 0x38bdf8, 0.6, 6.2, 0.45);
-    this.vfx.spawnAfterimage(p.pos.x, p.pos.y, p.pos.z, p.yaw, 0x38bdf8);
-    this.vfx.spawnBurst(p.pos.x, p.pos.y + 0.6, p.pos.z, 0x7dd3fc, 16, 6.5, 0.8);
-    this.audio.playMovementSfx('takeoff', p.pos);
-    this.audio.playMovementSfx('sonic', p.pos);
+    this.vfx.spawnShockwave(p.pos.x, p.pos.y + 0.35, p.pos.z, spec.color, 0.6, spec.rad > 0 ? spec.rad : 6.2, 0.45);
+    this.vfx.spawnAfterimage(p.pos.x, p.pos.y, p.pos.z, p.yaw, spec.color);
+    this.vfx.spawnBurst(p.pos.x, p.pos.y + 0.6, p.pos.z, spec.spark, 18, 7.2, 0.85);
+    if (kind === 'barrel_roll_slash' || kind === 'backflip_kick') {
+      this.vfx.spawnMagicCircle(p.pos.x, p.pos.y + 0.6, p.pos.z, spec.color, 4.4, 0.55);
+      // Immediate crescent kick / spiral slash hit on takeoff
+      for (let i = 0; i < this._targetsCache.length; i++) {
+        const t = this._targetsCache[i];
+        if (t.dead || t.team === p.team) continue;
+        const dx = t.pos.x - p.pos.x;
+        const dz = t.pos.z - p.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= spec.rad + t.radius) {
+          this._knockVec.set(dx / Math.max(0.1, d), 0, dz / Math.max(0.1, d));
+          this.applyDamageToAnyTarget(
+            t.id,
+            Math.round(p.attackPower * spec.dmgMult),
+            this._knockVec,
+            9.5,
+            spec.eff,
+            true,
+            p,
+            p.team,
+          );
+        }
+      }
+    } else if (kind === 'triple_sky_flip') {
+      this.vfx.spawnVortex(p.pos.x, p.pos.y + 0.4, p.pos.z, spec.color, 3.8, 12.0, 0.72);
+    }
+
+    this.audio.director.playMovementAction(spec.action, undefined, { worldPos: p.pos });
     if (this.offlineExportPaused) {
       this.pushOfflineAudioCue('flip', 0.95, { x: p.pos.x, y: p.pos.y, z: p.pos.z });
     }
-    this.triggerShake(0.18, 0.16);
+    this.triggerShake(kind === 'triple_sky_flip' ? 0.28 : 0.19, 0.18);
 
     const announcedFlip = this.commentator.notifyEvent('aerial_flip', {
       actorName: p.charDef.name,
@@ -2460,10 +2529,10 @@ export class GameEngine {
     worldPos?: { x: number; y: number; z: number },
   ) {
     if (!this.offlineExportPaused) return;
-    if (this.offlineAudioCues.length >= 2400) return;
-    // Throttle dense melee hits and footsteps cleanly while preserving crits, bosses, flips, kills, and explosions
+    if (this.offlineAudioCues.length >= 8000) return;
+    // Throttle dense footsteps cleanly while preserving crits, hits, bosses, flips, kills, and explosions
     if (kind === 'hit') {
-      if (this.offlineSimElapsed - this.offlineLastCueAt < 0.04) return;
+      if (this.offlineSimElapsed - this.offlineLastCueAt < 0.025) return;
       this.offlineLastCueAt = this.offlineSimElapsed;
     } else if (kind === 'footstep') {
       if (this.offlineSimElapsed - this.offlineLastFootstepAt < 0.22) return;
@@ -3864,7 +3933,9 @@ export class GameEngine {
     this.environment.update(elapsed, realDt);
 
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
-    if (this.aerialFlipCooldown > 0) this.aerialFlipCooldown = Math.max(0, this.aerialFlipCooldown - dt);
+    for (let i = 0; i < 4; i++) {
+      if (this.aerialFlipCooldowns[i] > 0) this.aerialFlipCooldowns[i] = Math.max(0, this.aerialFlipCooldowns[i] - dt);
+    }
     if (this.mountSkillCooldown > 0) this.mountSkillCooldown = Math.max(0, this.mountSkillCooldown - dt);
     if (this.comboResetTimer > 0) this.comboResetTimer -= dt;
     if (this.victoryBannerTimer > 0) this.victoryBannerTimer -= dt;
@@ -3873,17 +3944,69 @@ export class GameEngine {
     if (p && !p.dead) {
       if (this.aerialFlipTimer > 0) {
         this.aerialFlipTimer = Math.max(0, this.aerialFlipTimer - dt);
-        const prog = 1 - this.aerialFlipTimer / this.aerialFlipDuration;
-        // Full 360-degree forward somersault with subtle afterimage trail
-        p.rig.root.rotation.x = prog * Math.PI * 2;
-        if (this.simFrameCounter % 4 === 0) {
-          this.vfx.spawnAfterimage(p.pos.x, p.pos.y, p.pos.z, p.yaw, 0x38bdf8);
+        const prog = 1 - this.aerialFlipTimer / Math.max(0.05, this.aerialFlipDuration);
+        if (this.aerialFlipKind === 'forward') {
+          p.rig.root.rotation.x = prog * Math.PI * 2;
+          p.rig.root.rotation.z = 0;
+        } else if (this.aerialFlipKind === 'backflip_kick') {
+          p.rig.root.rotation.x = -prog * Math.PI * 2;
+          p.rig.root.rotation.z = Math.sin(prog * Math.PI) * 0.48;
+        } else if (this.aerialFlipKind === 'barrel_roll_slash') {
+          p.rig.root.rotation.x = Math.sin(prog * Math.PI) * 0.35;
+          p.rig.root.rotation.z = prog * Math.PI * 4;
+        } else {
+          // triple_sky_flip: 3 full forward somersaults + apex slam shockwave
+          p.rig.root.rotation.x = prog * Math.PI * 6;
+          p.rig.root.rotation.z = Math.sin(prog * Math.PI * 2) * 0.25;
+          if (!this.aerialFlipSlamFired && prog >= 0.72) {
+            this.aerialFlipSlamFired = true;
+            this.vfx.spawnShockwave(p.pos.x, p.pos.y + 0.3, p.pos.z, 0xf59e0b, 0.8, 8.2, 0.55);
+            this.vfx.spawnChiExplosion(p.pos.x, p.pos.y + 0.4, p.pos.z, 0xfef08a, 7.2);
+            this.triggerShake(0.32, 0.24);
+            for (let i = 0; i < this._targetsCache.length; i++) {
+              const t = this._targetsCache[i];
+              if (t.dead || t.team === p.team) continue;
+              const dx = t.pos.x - p.pos.x;
+              const dz = t.pos.z - p.pos.z;
+              const d = Math.hypot(dx, dz);
+              if (d <= 8.0 + t.radius) {
+                this._knockVec.set(dx / Math.max(0.1, d), 0, dz / Math.max(0.1, d));
+                this.applyDamageToAnyTarget(
+                  t.id,
+                  Math.round(p.attackPower * 2.45),
+                  this._knockVec,
+                  12.0,
+                  'stun',
+                  true,
+                  p,
+                  p.team,
+                );
+              }
+            }
+          }
+        }
+        if (this.simFrameCounter % 3 === 0) {
+          const trailCol =
+            this.aerialFlipKind === 'backflip_kick'
+              ? 0xf43f5e
+              : this.aerialFlipKind === 'barrel_roll_slash'
+                ? 0xa855f7
+                : this.aerialFlipKind === 'triple_sky_flip'
+                  ? 0xf59e0b
+                  : 0x38bdf8;
+          this.vfx.spawnAfterimage(p.pos.x, p.pos.y, p.pos.z, p.yaw, trailCol);
         }
         if (this.aerialFlipTimer <= 0) {
           p.rig.root.rotation.x = 0;
+          p.rig.root.rotation.z = 0;
         }
-      } else if (Math.abs(p.rig.root.rotation.x) > 0.001) {
-        p.rig.root.rotation.x = THREE.MathUtils.damp(p.rig.root.rotation.x, 0, 14, dt);
+      } else {
+        if (Math.abs(p.rig.root.rotation.x) > 0.001) {
+          p.rig.root.rotation.x = THREE.MathUtils.damp(p.rig.root.rotation.x, 0, 14, dt);
+        }
+        if (Math.abs(p.rig.root.rotation.z) > 0.001) {
+          p.rig.root.rotation.z = THREE.MathUtils.damp(p.rig.root.rotation.z, 0, 14, dt);
+        }
       }
     }
     if (p && this.playerImmortal && p.dead) {
@@ -5099,6 +5222,12 @@ export class GameEngine {
         lockedTargetName: lockedTarget ? lockedTarget.name : null,
         motionBlurStrength: THREE.MathUtils.clamp((pm.speedHoriz - 14) / 26, 0, 1),
         movementCooldowns: Array.from(pm.cooldowns),
+        aerialFlipCooldowns: [
+          this.aerialFlipCooldowns[0],
+          this.aerialFlipCooldowns[1],
+          this.aerialFlipCooldowns[2],
+          this.aerialFlipCooldowns[3],
+        ],
         gamepadConnected: this.gamepadConnected,
         weaponStyleLabel: getWeaponCombatProfile(p.charDef.weapon).labelVi,
         combatMoveName: p.combatMove ? p.combatMove.nameVi : null,
@@ -5321,7 +5450,7 @@ export class GameEngine {
       Math.round((focus.pos.y - this.terrain.getHeightAt(focus.pos.x, focus.pos.z)) * 10) / 10,
     );
 
-    const supermanSkills = SUPERMAN_10_SKILLS.filter((sk) => sk.id !== 'FLASH_BLINK').map((sk, idx) => {
+    const supermanSkills = SUPERMAN_10_SKILLS.map((sk, idx) => {
       const catIdx = MOVEMENT_CATEGORIES.findIndex((c) => c.id === sk.category);
       const cd = catIdx >= 0 ? pm.cooldowns[catIdx] || 0 : 0;
       const active = (sk.id === 'HYPER_FLIGHT' && pm.isFlying) || (sk.id === 'SUPER_DASH' && speedKmh > 65);
@@ -5473,6 +5602,12 @@ export class GameEngine {
       altitudeMeters,
       lockedTargetName: lockedTarget ? lockedTarget.name : null,
       supermanSkills,
+      aerialFlipCooldowns: [
+        this.aerialFlipCooldowns[0],
+        this.aerialFlipCooldowns[1],
+        this.aerialFlipCooldowns[2],
+        this.aerialFlipCooldowns[3],
+      ] as [number, number, number, number],
       pursuitActive: pm.pursuitActive,
       equippedWeaponCode: equippedWeapon.weaponCode,
       equippedWeaponName: equippedWeapon.nameVi,

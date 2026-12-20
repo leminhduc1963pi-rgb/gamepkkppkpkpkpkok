@@ -13,6 +13,7 @@ import {
 import { AudioDirector, RecordedDirectorAudioEvent } from './AudioDirector';
 import type { RecordedBankSample } from './AudioAssetBank';
 import { AudioSettings } from './AudioTypes';
+import { computeSkillAudioFingerprint, SkillAudioContextHint } from './SkillAudioEngine';
 import {
   DecodedTtsSegment,
   DEFAULT_OFFLINE_TTS_CONFIG,
@@ -232,6 +233,7 @@ export interface OfflineHudFrameData {
   altitudeMeters: number;
   lockedTargetName?: string | null;
   supermanSkills: OfflineHudSupermanSkill[];
+  aerialFlipCooldowns?: [number, number, number, number];
   pursuitActive: boolean;
   equippedWeaponCode: string;
   equippedWeaponName: string;
@@ -1193,9 +1195,9 @@ export class VideoExportEngine {
     ctx.fillStyle = '#f59e0b';
     ctx.fillText('● Quái', rCx + 42 * s, ry0 + radarBoxH - 14 * s);
 
-    // 4. BOTTOM-LEFT: Movement Telemetry, 10 Tuyệt Chiêu Siêu Nhân, Weapon & Mount
-    const mW = Math.round(344 * s);
-    const mH = Math.round(274 * s);
+    // 4. BOTTOM-LEFT: Movement Telemetry, 10 Tuyệt Chiêu Siêu Nhân, 4 Nhào Lộn, Weapon & Mount
+    const mW = Math.round(356 * s);
+    const mH = Math.round(298 * s);
     const mx0 = pad;
     const my0 = h - pad - mH;
     drawPanel(mx0, my0, mW, mH, 9 * s);
@@ -1269,16 +1271,41 @@ export class VideoExportEngine {
       mx0 + 12 * s,
       rowBtnY,
       82 * s,
-      18 * s,
+      17 * s,
       'Truy Đuổi [Y]',
       hud.pursuitActive ? '#f59e0b' : '#1a1510',
       hud.pursuitActive ? '#fcd34d' : 'rgba(138, 114, 67, 0.6)',
       hud.pursuitActive ? '#09090b' : '#efe6cf',
       9 * s,
     );
-    drawPill(mx0 + 98 * s, rowBtnY, 54 * s, 18 * s, 'Móc [U]', '#1a1510', 'rgba(138, 114, 67, 0.6)', '#efe6cf', 9 * s);
-    drawPill(mx0 + 156 * s, rowBtnY, 64 * s, 18 * s, 'Bay Xoắn', '#1a1510', 'rgba(138, 114, 67, 0.6)', '#efe6cf', 9 * s);
-    drawPill(mx0 + 224 * s, rowBtnY, 76 * s, 18 * s, 'Nhào Lộn [V]', '#082f49', 'rgba(56, 189, 248, 0.7)', '#bae6fd', 9 * s);
+    drawPill(mx0 + 98 * s, rowBtnY, 54 * s, 17 * s, 'Móc [U]', '#1a1510', 'rgba(138, 114, 67, 0.6)', '#efe6cf', 9 * s);
+    drawPill(mx0 + 156 * s, rowBtnY, 82 * s, 17 * s, 'Xoay Không [-]', '#1a1510', 'rgba(138, 114, 67, 0.6)', '#efe6cf', 9 * s);
+    drawPill(mx0 + 242 * s, rowBtnY, 76 * s, 17 * s, 'Bay Xoắn [\\]', '#1a1510', 'rgba(138, 114, 67, 0.6)', '#efe6cf', 9 * s);
+
+    const flipRowY = rowBtnY + 21 * s;
+    const flipCds = hud.aerialFlipCooldowns || [0, 0, 0, 0];
+    const flipSpecs = [
+      { label: flipCds[0] > 0 ? `Lộn ${flipCds[0].toFixed(1)}s` : 'Lộn [V]', bg: '#082f49', br: 'rgba(56, 189, 248, 0.72)', fg: '#bae6fd' },
+      { label: flipCds[1] > 0 ? `Xoáy ${flipCds[1].toFixed(1)}s` : 'Đá Xoáy [;]', bg: '#4c0519', br: 'rgba(244, 63, 94, 0.72)', fg: '#fecdd3' },
+      { label: flipCds[2] > 0 ? `Lăn ${flipCds[2].toFixed(1)}s` : "Lăn [']", bg: '#3b0764', br: 'rgba(168, 85, 247, 0.72)', fg: '#e9d5ff' },
+      { label: flipCds[3] > 0 ? `Tam ${flipCds[3].toFixed(1)}s` : 'Tam Liên [/]', bg: '#451a03', br: 'rgba(245, 158, 11, 0.75)', fg: '#fde68a' },
+    ];
+    const fpW = (mW - 36 * s) * 0.25;
+    for (let fi = 0; fi < 4; fi++) {
+      const fsp = flipSpecs[fi];
+      const onCd = flipCds[fi] > 0;
+      drawPill(
+        mx0 + 12 * s + fi * (fpW + 4 * s),
+        flipRowY,
+        fpW,
+        17 * s,
+        fsp.label,
+        onCd ? '#13100d' : fsp.bg,
+        onCd ? 'rgba(138, 114, 67, 0.35)' : fsp.br,
+        onCd ? '#8d7d60' : fsp.fg,
+        8.2 * s,
+      );
+    }
 
     // Weapon / Tactic / Mount footer
     const footY = my0 + mH - 36 * s;
@@ -1725,18 +1752,29 @@ export class VideoExportEngine {
         }
 
         if (beatIdx % 2 === 1) {
+          // Crisp layered cinematic snare (chest thump + highpass snare wires, avoiding dry woodblock clack)
+          const snChest = offlineCtx.createOscillator();
+          const snChestG = offlineCtx.createGain();
+          snChest.type = 'sine';
+          snChest.frequency.setValueAtTime(168, t);
+          snChest.frequency.exponentialRampToValueAtTime(74, t + 0.085);
+          snChestG.gain.setValueAtTime(0.16 * bossBoost, t);
+          snChestG.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
+          snChest.connect(snChestG).connect(musicLevel);
+          snChest.start(t);
+          snChest.stop(Math.min(windowDurSec, t + 0.1));
+
           const sSrc = offlineCtx.createBufferSource();
           sSrc.buffer = noiseBuf;
-          const sBp = offlineCtx.createBiquadFilter();
-          sBp.type = 'bandpass';
-          sBp.frequency.setValueAtTime(1150, t);
-          sBp.Q.setValueAtTime(0.8, t);
+          const sHp = offlineCtx.createBiquadFilter();
+          sHp.type = 'highpass';
+          sHp.frequency.setValueAtTime(2200, t);
           const sGain = offlineCtx.createGain();
-          sGain.gain.setValueAtTime(0.2 * bossBoost, t);
-          sGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-          sSrc.connect(sBp).connect(sGain).connect(musicLevel);
+          sGain.gain.setValueAtTime(0.13 * bossBoost, t);
+          sGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+          sSrc.connect(sHp).connect(sGain).connect(musicLevel);
           sSrc.start(t);
-          sSrc.stop(Math.min(windowDurSec, t + 0.12));
+          sSrc.stop(Math.min(windowDurSec, t + 0.13));
         }
         beatIdx++;
       }
@@ -1791,83 +1829,152 @@ export class VideoExportEngine {
       // 2B. All 6 AudioDirector Domains (weapon, movement, boss, legion, ui, skill)
       const dirStartIdx = lowerBoundTime(directorEvents, windowStartSec);
       const dirEndIdx = lowerBoundTime(directorEvents, windowEndSec - 0.015);
-      const maxWindowDir = Math.max(850, Math.round(windowDurSec * 28));
+      const maxWindowDir = Math.max(1200, Math.round(windowDurSec * 42));
       let scheduledDir = 0;
       for (let i = dirStartIdx; i < dirEndIdx && scheduledDir < maxWindowDir; i++) {
         const ev = directorEvents[i];
         const t0 = ev.timeSec - windowStartSec;
         if (t0 < 0 || t0 >= windowDurSec - 0.015) continue;
-        const minGap = ev.domain === 'boss' || ev.domain === 'ui' ? 0.015 : 0.028;
-        const lastT = lastDomainTime.get(ev.domain) ?? -1;
+        const minGap = ev.domain === 'boss' || ev.domain === 'ui' || ev.domain === 'skill' ? 0.015 : 0.026;
+        const dedupeKey = `${ev.domain}:${ev.skillId || ev.slot || ev.action}`;
+        const lastT = lastDomainTime.get(dedupeKey) ?? -1;
         if (t0 - lastT < minGap) continue;
-        lastDomainTime.set(ev.domain, t0);
+        lastDomainTime.set(dedupeKey, t0);
         scheduledDir++;
         const { node: out, gainScale } = makeSpatialTarget(ev.timeSec, ev.worldPos, sfxBus);
-        const amp = Math.min(0.78, sfxLevel * ev.intensity * gainScale);
+        const amp = Math.min(0.82, sfxLevel * ev.intensity * gainScale);
 
         if (ev.domain === 'weapon') {
           coveredHitBuckets.add(Math.round(t0 * 25));
           const isCrit = ev.action === 'critical_hit' || ev.action === 'ultimate_attack';
-          const isClash = ev.action === 'weapon_clash' || ev.action === 'perfect_parry' || ev.action === 'parry_clang' || ev.action === 'metal_clash';
-          const isSwing = ev.action === 'light_attack' || ev.action === 'heavy_attack' || ev.action === 'combo_attack';
-          const cat = isSwing ? 'WEAPONS' : isCrit ? 'IMPACTS' : 'COMBAT';
-          const realBuf = getSample(cat, i);
+          const isClash =
+            ev.action === 'weapon_clash' ||
+            ev.action === 'perfect_parry' ||
+            ev.action === 'parry_clang' ||
+            ev.action === 'metal_clash' ||
+            ev.action === 'shield_block' ||
+            ev.action === 'weapon_break';
+          const isSwing =
+            ev.action === 'light_attack' ||
+            ev.action === 'heavy_attack' ||
+            ev.action === 'fast_swing' ||
+            ev.action === 'combo_attack' ||
+            ev.action === 'bow_release' ||
+            ev.action === 'ground_slash';
+          const cat = isSwing ? 'KICK' : isCrit ? 'EXPLOSIONS' : 'IMPACTS';
+          const realBuf = isSwing ? null : getSample(cat, i);
           if (realBuf) {
             const rs = offlineCtx.createBufferSource();
             rs.buffer = realBuf;
-            rs.playbackRate.value = isCrit ? 0.92 : 0.96 + (i % 5) * 0.03;
+            rs.playbackRate.value = isCrit ? 0.92 : 0.94 + (i % 5) * 0.03;
             const rg = offlineCtx.createGain();
-            rg.gain.setValueAtTime(amp * (isCrit ? 0.56 : 0.4), t0);
+            rg.gain.setValueAtTime(amp * (isCrit ? 0.56 : 0.42), t0);
             rs.connect(rg).connect(out);
             rs.start(t0);
             if (realBuf.duration > 1.0) rs.stop(Math.min(windowDurSec, t0 + 1.0));
           }
 
           if (isClash) {
-            const ring = offlineCtx.createOscillator();
-            const rg = offlineCtx.createGain();
-            ring.type = 'triangle';
-            ring.frequency.setValueAtTime(ev.action === 'perfect_parry' ? 2480 : 1860, t0);
-            ring.frequency.exponentialRampToValueAtTime(980, t0 + 0.16);
-            rg.gain.setValueAtTime(amp * 0.34, t0);
-            rg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
-            ring.connect(rg).connect(out);
-            ring.start(t0);
-            ring.stop(Math.min(windowDurSec, t0 + 0.19));
-          } else if (isSwing) {
+            // Pure steel resonance + sub thump (no dry triangle stick knock)
+            const sub = offlineCtx.createOscillator();
+            const sg = offlineCtx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(108, t0);
+            sub.frequency.exponentialRampToValueAtTime(28, t0 + 0.14);
+            sg.gain.setValueAtTime(amp * 0.46, t0);
+            sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+            sub.connect(sg).connect(out);
+            sub.start(t0);
+            sub.stop(Math.min(windowDurSec, t0 + 0.16));
+
+            const isParry = ev.action === 'perfect_parry' || ev.action === 'parry_clang';
+            const partials = isParry ? [1840, 2910] : [1360, 2140];
+            for (let pi = 0; pi < partials.length; pi++) {
+              const pOsc = offlineCtx.createOscillator();
+              const pg = offlineCtx.createGain();
+              pOsc.type = 'sine';
+              pOsc.frequency.setValueAtTime(partials[pi] * (0.97 + (i % 3) * 0.02), t0);
+              pOsc.frequency.exponentialRampToValueAtTime(partials[pi] * 0.91, t0 + (isParry ? 0.3 : 0.2));
+              pg.gain.setValueAtTime(amp * (0.16 / (pi + 1)), t0);
+              pg.gain.exponentialRampToValueAtTime(0.0001, t0 + (isParry ? 0.32 : 0.21));
+              pOsc.connect(pg).connect(out);
+              pOsc.start(t0);
+              pOsc.stop(Math.min(windowDurSec, t0 + 0.34));
+            }
+
             const nSrc = offlineCtx.createBufferSource();
             nSrc.buffer = noiseBuf;
             const bp = offlineCtx.createBiquadFilter();
             bp.type = 'bandpass';
-            bp.frequency.setValueAtTime(ev.action === 'heavy_attack' ? 760 : 1350, t0);
-            bp.frequency.exponentialRampToValueAtTime(420, t0 + 0.12);
+            bp.frequency.setValueAtTime(2750, t0);
+            bp.Q.setValueAtTime(1.8, t0);
             const ng = offlineCtx.createGain();
-            ng.gain.setValueAtTime(amp * 0.42, t0);
-            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+            ng.gain.setValueAtTime(amp * 0.22, t0);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
             nSrc.connect(bp).connect(ng).connect(out);
             nSrc.start(t0);
-            nSrc.stop(Math.min(windowDurSec, t0 + 0.14));
+            nSrc.stop(Math.min(windowDurSec, t0 + 0.1));
+          } else if (isSwing) {
+            const isHeavy = ev.action === 'heavy_attack' || ev.action === 'ground_slash';
+            const nSrc = offlineCtx.createBufferSource();
+            nSrc.buffer = noiseBuf;
+            const bp = offlineCtx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(isHeavy ? 540 : 780, t0);
+            bp.frequency.exponentialRampToValueAtTime(isHeavy ? 210 : 310, t0 + (isHeavy ? 0.22 : 0.16));
+            bp.Q.setValueAtTime(1.1, t0);
+            const ng = offlineCtx.createGain();
+            ng.gain.setValueAtTime(amp * (isHeavy ? 0.36 : 0.24), t0);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (isHeavy ? 0.23 : 0.17));
+            nSrc.connect(bp).connect(ng).connect(out);
+            nSrc.start(t0);
+            nSrc.stop(Math.min(windowDurSec, t0 + 0.24));
+
+            const chest = offlineCtx.createOscillator();
+            const cg = offlineCtx.createGain();
+            chest.type = 'sine';
+            chest.frequency.setValueAtTime(isHeavy ? 115 : 98, t0);
+            chest.frequency.exponentialRampToValueAtTime(38, t0 + 0.14);
+            cg.gain.setValueAtTime(amp * (isHeavy ? 0.22 : 0.13), t0);
+            cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+            chest.connect(cg).connect(out);
+            chest.start(t0);
+            chest.stop(Math.min(windowDurSec, t0 + 0.16));
           } else {
+            const isMidAir = ev.action === 'aerial_collision' || ev.action === 'aerial_impact';
             const osc = offlineCtx.createOscillator();
             const og = offlineCtx.createGain();
-            osc.type = isCrit ? 'sawtooth' : 'sine';
-            osc.frequency.setValueAtTime(isCrit ? 190 : 148, t0);
-            osc.frequency.exponentialRampToValueAtTime(36, t0 + (isCrit ? 0.18 : 0.1));
-            og.gain.setValueAtTime(amp * (isCrit ? 0.62 : 0.44), t0);
-            og.gain.exponentialRampToValueAtTime(0.0001, t0 + (isCrit ? 0.19 : 0.11));
+            osc.type = isCrit || isMidAir ? 'sawtooth' : 'sine';
+            osc.frequency.setValueAtTime(isCrit ? 195 : isMidAir ? 172 : 148, t0);
+            osc.frequency.exponentialRampToValueAtTime(34, t0 + (isCrit ? 0.2 : 0.12));
+            og.gain.setValueAtTime(amp * (isCrit ? 0.64 : 0.46), t0);
+            og.gain.exponentialRampToValueAtTime(0.0001, t0 + (isCrit ? 0.21 : 0.13));
             const lp = offlineCtx.createBiquadFilter();
             lp.type = 'lowpass';
-            lp.frequency.setValueAtTime(isCrit ? 980 : 640, t0);
+            lp.frequency.setValueAtTime(isCrit ? 1050 : 680, t0);
             osc.connect(lp).connect(og).connect(out);
             osc.start(t0);
-            osc.stop(Math.min(windowDurSec, t0 + 0.2));
+            osc.stop(Math.min(windowDurSec, t0 + 0.22));
+
+            const tSrc = offlineCtx.createBufferSource();
+            tSrc.buffer = noiseBuf;
+            const tBp = offlineCtx.createBiquadFilter();
+            tBp.type = 'bandpass';
+            tBp.frequency.setValueAtTime(isCrit ? 1850 : 1120, t0);
+            tBp.Q.setValueAtTime(1.4, t0);
+            const tg = offlineCtx.createGain();
+            tg.gain.setValueAtTime(amp * (isCrit ? 0.34 : 0.2), t0);
+            tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+            tSrc.connect(tBp).connect(tg).connect(out);
+            tSrc.start(t0);
+            tSrc.stop(Math.min(windowDurSec, t0 + 0.1));
           }
           continue;
         }
 
         if (ev.domain === 'movement') {
-          const isHeavyLand = ev.action === 'heavy_landing' || ev.action === 'meteor_landing';
-          const isDash = ev.action === 'dash' || ev.action === 'teleport' || ev.action === 'free_flight' || ev.action === 'spiral_flight';
+          const act = ev.action || 'dash';
+          const isHeavyLand = act === 'heavy_landing' || act === 'meteor_landing';
           const realBuf = getSample(isHeavyLand ? 'IMPACTS' : 'FOOTSTEPS', i);
           if (realBuf) {
             const rs = offlineCtx.createBufferSource();
@@ -1879,19 +1986,146 @@ export class VideoExportEngine {
             rs.start(t0);
             if (realBuf.duration > 0.9) rs.stop(Math.min(windowDurSec, t0 + 0.9));
           }
-          if (isDash) {
+
+          if (act === 'frontflip' || act === 'backflip_kick' || act === 'barrel_roll_slash' || act === 'triple_sky_flip') {
+            const isBack = act === 'backflip_kick';
+            const isRoll = act === 'barrel_roll_slash';
+            const isTriple = act === 'triple_sky_flip';
+            const sweeps = isTriple ? 3 : 1;
+            for (let sw = 0; sw < sweeps; sw++) {
+              const st = t0 + sw * 0.14;
+              if (st >= windowDurSec - 0.02) break;
+              const nSrc = offlineCtx.createBufferSource();
+              nSrc.buffer = noiseBuf;
+              const bp = offlineCtx.createBiquadFilter();
+              bp.type = 'bandpass';
+              bp.frequency.setValueAtTime(isBack ? 780 : isRoll ? 560 : 520 + sw * 160, st);
+              bp.frequency.exponentialRampToValueAtTime(isRoll ? 3100 : isBack ? 2400 : 2850, st + 0.16);
+              bp.Q.setValueAtTime(1.4, st);
+              const ng = offlineCtx.createGain();
+              ng.gain.setValueAtTime(amp * 0.56, st);
+              ng.gain.exponentialRampToValueAtTime(0.0001, st + 0.22);
+              nSrc.connect(bp).connect(ng).connect(out);
+              nSrc.start(st);
+              nSrc.stop(Math.min(windowDurSec, st + 0.24));
+            }
+            const fOsc = offlineCtx.createOscillator();
+            const fg = offlineCtx.createGain();
+            fOsc.type = isRoll ? 'sawtooth' : 'sine';
+            fOsc.frequency.setValueAtTime(isBack ? 420 : isRoll ? 260 : isTriple ? 360 : 320, t0);
+            fOsc.frequency.exponentialRampToValueAtTime(isTriple ? 1280 : isRoll ? 920 : 980, t0 + (isTriple ? 0.34 : 0.18));
+            fOsc.frequency.exponentialRampToValueAtTime(isBack ? 110 : 180, t0 + (isTriple ? 0.56 : 0.34));
+            const flp = offlineCtx.createBiquadFilter();
+            flp.type = 'lowpass';
+            flp.frequency.setValueAtTime(isRoll ? 1900 : 1400, t0);
+            fg.gain.setValueAtTime(amp * (isTriple ? 0.44 : 0.34), t0);
+            fg.gain.exponentialRampToValueAtTime(0.0001, t0 + (isTriple ? 0.58 : 0.36));
+            fOsc.connect(flp).connect(fg).connect(out);
+            fOsc.start(t0);
+            fOsc.stop(Math.min(windowDurSec, t0 + 0.6));
+          } else if (act === 'teleport' || act === 'shadow_step') {
+            const cOsc = offlineCtx.createOscillator();
+            const cg = offlineCtx.createGain();
+            cOsc.type = 'sine';
+            cOsc.frequency.setValueAtTime(act === 'shadow_step' ? 540 : 880, t0);
+            cOsc.frequency.exponentialRampToValueAtTime(act === 'shadow_step' ? 210 : 2420, t0 + 0.18);
+            cg.gain.setValueAtTime(amp * 0.38, t0);
+            cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+            cOsc.connect(cg).connect(out);
+            cOsc.start(t0);
+            cOsc.stop(Math.min(windowDurSec, t0 + 0.24));
+
+            const sub = offlineCtx.createOscillator();
+            const sg = offlineCtx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(125, t0);
+            sub.frequency.exponentialRampToValueAtTime(32, t0 + 0.16);
+            sg.gain.setValueAtTime(amp * 0.48, t0);
+            sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+            sub.connect(sg).connect(out);
+            sub.start(t0);
+            sub.stop(Math.min(windowDurSec, t0 + 0.2));
+          } else if (act === 'god_movement') {
+            const chord = [220, 330, 554.37];
+            for (let ci = 0; ci < chord.length; ci++) {
+              const gOsc = offlineCtx.createOscillator();
+              const gg = offlineCtx.createGain();
+              gOsc.type = ci === 0 ? 'sawtooth' : 'sine';
+              gOsc.frequency.setValueAtTime(chord[ci], t0);
+              gOsc.frequency.exponentialRampToValueAtTime(chord[ci] * 1.12, t0 + 0.45);
+              const glp = offlineCtx.createBiquadFilter();
+              glp.type = 'lowpass';
+              glp.frequency.setValueAtTime(1800, t0);
+              gg.gain.setValueAtTime(amp * (0.24 / (ci + 1)), t0);
+              gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.52);
+              gOsc.connect(glp).connect(gg).connect(out);
+              gOsc.start(t0);
+              gOsc.stop(Math.min(windowDurSec, t0 + 0.54));
+            }
+          } else if (act === 'grappling_hook' || act === 'pursuit_lock') {
+            const zOsc = offlineCtx.createOscillator();
+            const zg = offlineCtx.createGain();
+            zOsc.type = 'sine';
+            zOsc.frequency.setValueAtTime(920, t0);
+            zOsc.frequency.exponentialRampToValueAtTime(2180, t0 + 0.15);
+            zg.gain.setValueAtTime(amp * 0.28, t0);
+            zg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+            zOsc.connect(zg).connect(out);
+            zOsc.start(t0);
+            zOsc.stop(Math.min(windowDurSec, t0 + 0.2));
+          } else if (act === 'water_running') {
             const nSrc = offlineCtx.createBufferSource();
             nSrc.buffer = noiseBuf;
             const bp = offlineCtx.createBiquadFilter();
             bp.type = 'bandpass';
-            bp.frequency.setValueAtTime(520, t0);
-            bp.frequency.exponentialRampToValueAtTime(2400, t0 + 0.22);
+            bp.frequency.setValueAtTime(1450, t0);
+            bp.frequency.exponentialRampToValueAtTime(3400, t0 + 0.12);
+            bp.Q.setValueAtTime(1.5, t0);
             const ng = offlineCtx.createGain();
-            ng.gain.setValueAtTime(amp * 0.52, t0);
-            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+            ng.gain.setValueAtTime(amp * 0.32, t0);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
             nSrc.connect(bp).connect(ng).connect(out);
             nSrc.start(t0);
-            nSrc.stop(Math.min(windowDurSec, t0 + 0.26));
+            nSrc.stop(Math.min(windowDurSec, t0 + 0.15));
+          } else if (isHeavyLand || act === 'meteor_descent') {
+            const lOsc = offlineCtx.createOscillator();
+            const lg = offlineCtx.createGain();
+            lOsc.type = 'sine';
+            lOsc.frequency.setValueAtTime(act === 'meteor_landing' ? 115 : 96, t0);
+            lOsc.frequency.exponentialRampToValueAtTime(24, t0 + 0.36);
+            lg.gain.setValueAtTime(amp * 0.68, t0);
+            lg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+            lOsc.connect(lg).connect(out);
+            lOsc.start(t0);
+            lOsc.stop(Math.min(windowDurSec, t0 + 0.4));
+          } else if (act !== 'walk' && act !== 'landing') {
+            // Sprint, extreme_sprint, dash, high_speed_dash, free_flight, spiral_flight, aerial_spin, super_jump, double_jump, triple_jump, parkour_vault, slide, wall_run, hovering, aerial_chase, world_travel
+            const isUp = act === 'super_jump' || act === 'double_jump' || act === 'triple_jump' || act === 'parkour_vault' || act === 'free_flight';
+            const isSpin = act === 'spiral_flight' || act === 'aerial_spin';
+            const nSrc = offlineCtx.createBufferSource();
+            nSrc.buffer = noiseBuf;
+            const bp = offlineCtx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(isSpin ? 460 : isUp ? 380 : 580, t0);
+            bp.frequency.exponentialRampToValueAtTime(isSpin ? 2100 : isUp ? 1950 : 2800, t0 + 0.22);
+            bp.Q.setValueAtTime(1.1, t0);
+            const ng = offlineCtx.createGain();
+            ng.gain.setValueAtTime(amp * 0.48, t0);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
+            nSrc.connect(bp).connect(ng).connect(out);
+            nSrc.start(t0);
+            nSrc.stop(Math.min(windowDurSec, t0 + 0.28));
+
+            const mOsc = offlineCtx.createOscillator();
+            const mg = offlineCtx.createGain();
+            mOsc.type = 'sine';
+            mOsc.frequency.setValueAtTime(isUp ? 190 : 140, t0);
+            mOsc.frequency.exponentialRampToValueAtTime(isUp ? 520 : 48, t0 + 0.16);
+            mg.gain.setValueAtTime(amp * 0.3, t0);
+            mg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+            mOsc.connect(mg).connect(out);
+            mOsc.start(t0);
+            mOsc.stop(Math.min(windowDurSec, t0 + 0.2));
           }
           continue;
         }
@@ -1928,34 +2162,92 @@ export class VideoExportEngine {
         if (ev.domain === 'skill') {
           coveredHitBuckets.add(Math.round(t0 * 25));
           const prof = ELEMENT_AUDIO_PROFILE[ev.element || 'cosmic'] || ELEMENT_AUDIO_PROFILE.cosmic;
+          const fp = computeSkillAudioFingerprint({
+            skillId: ev.skillId,
+            slot: ev.slot,
+            element: (ev.element || 'cosmic') as SkillAudioContextHint['element'],
+            pattern: ev.pattern as SkillAudioContextHint['pattern'],
+            category9: ev.category9,
+            pitchScale: ev.pitchScale,
+            bassGain: ev.bassGain,
+            isUltimate: ev.isUltimate,
+            skillName: ev.skillName,
+          });
           const isBoom = ev.action === 'explosion' || ev.action === 'impact' || ev.action === 'shockwave';
+          const isCharge = ev.action === 'charging' || ev.action === 'cast';
           const realBuf = getSample(isBoom ? 'EXPLOSIONS' : 'COMBAT', i);
           if (realBuf) {
             const rs = offlineCtx.createBufferSource();
             rs.buffer = realBuf;
-            rs.playbackRate.value = ev.isUltimate ? 0.88 : 1.02;
+            rs.playbackRate.value = Math.max(0.6, Math.min(1.6, fp.pitchFactor * (ev.isUltimate ? 0.88 : 1.0)));
             const rg = offlineCtx.createGain();
             rg.gain.setValueAtTime(amp * (isBoom ? 0.65 : 0.44), t0);
             rs.connect(rg).connect(out);
             rs.start(t0);
             if (realBuf.duration > 1.4) rs.stop(Math.min(windowDurSec, t0 + 1.4));
           }
+
+          const dur = isBoom ? 0.36 : isCharge ? 0.24 : 0.26;
+          const rootStart = Math.max(55, (isCharge ? prof.baseHz : prof.topHz * 0.52) * fp.pitchFactor);
+          const rootEnd = Math.max(38, (isCharge ? prof.topHz * 0.92 : prof.baseHz) * fp.pitchFactor);
+
+          // Voice 1: Fingerprinted primary timbre
           const sOsc = offlineCtx.createOscillator();
           const sLp = offlineCtx.createBiquadFilter();
           const sg = offlineCtx.createGain();
-          sOsc.type = prof.wave;
-          sOsc.frequency.setValueAtTime(ev.action === 'charging' ? prof.baseHz : prof.topHz * 0.55, t0);
-          sOsc.frequency.exponentialRampToValueAtTime(
-            ev.action === 'charging' ? prof.topHz * 0.85 : prof.baseHz,
-            t0 + (isBoom ? 0.34 : 0.22),
-          );
+          sOsc.type = fp.timbreA;
+          sOsc.frequency.setValueAtTime(rootStart, t0);
+          sOsc.frequency.exponentialRampToValueAtTime(rootEnd, t0 + dur);
           sLp.type = 'lowpass';
-          sLp.frequency.setValueAtTime(prof.filterHz, t0);
-          sg.gain.setValueAtTime(amp * (isBoom ? 0.55 : 0.32), t0);
-          sg.gain.exponentialRampToValueAtTime(0.0001, t0 + (isBoom ? 0.36 : 0.24));
+          sLp.frequency.setValueAtTime(Math.min(6000, prof.filterHz * fp.pitchFactor), t0);
+          sg.gain.setValueAtTime(amp * (isBoom ? 0.46 : 0.3), t0);
+          sg.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.02);
           sOsc.connect(sLp).connect(sg).connect(out);
           sOsc.start(t0);
-          sOsc.stop(Math.min(windowDurSec, t0 + 0.38));
+          sOsc.stop(Math.min(windowDurSec, t0 + dur + 0.04));
+
+          // Voice 2: Unique harmonic interval voice per skill
+          const hOsc = offlineCtx.createOscillator();
+          const hg = offlineCtx.createGain();
+          hOsc.type = fp.timbreB;
+          hOsc.frequency.setValueAtTime(Math.min(5200, rootStart * fp.intervalRatio), t0);
+          hOsc.frequency.exponentialRampToValueAtTime(
+            Math.max(45, rootEnd * (ev.isUltimate ? fp.chordThirdRatio : fp.intervalRatio)),
+            t0 + dur,
+          );
+          hg.gain.setValueAtTime(amp * (isBoom ? 0.24 : 0.18), t0);
+          hg.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          hOsc.connect(hg).connect(out);
+          hOsc.start(t0);
+          hOsc.stop(Math.min(windowDurSec, t0 + dur + 0.03));
+
+          // Voice 3: Sculpted elemental noise sweep + sub punch on impact
+          const nSrc = offlineCtx.createBufferSource();
+          nSrc.buffer = noiseBuf;
+          const nBp = offlineCtx.createBiquadFilter();
+          nBp.type = 'bandpass';
+          nBp.frequency.setValueAtTime(fp.noiseBandHz, t0);
+          nBp.frequency.exponentialRampToValueAtTime(fp.noiseEndHz, t0 + dur);
+          nBp.Q.setValueAtTime(1.4, t0);
+          const ng = offlineCtx.createGain();
+          ng.gain.setValueAtTime(amp * (isBoom ? 0.34 : 0.22), t0);
+          ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          nSrc.connect(nBp).connect(ng).connect(out);
+          nSrc.start(t0);
+          nSrc.stop(Math.min(windowDurSec, t0 + dur + 0.03));
+
+          if (isBoom) {
+            const sub = offlineCtx.createOscillator();
+            const subG = offlineCtx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(Math.max(55, fp.subDropHz * 2.2), t0);
+            sub.frequency.exponentialRampToValueAtTime(Math.max(24, fp.subDropHz * 0.6), t0 + 0.28);
+            subG.gain.setValueAtTime(amp * Math.min(0.75, 0.45 * (ev.bassGain ?? 1)), t0);
+            subG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+            sub.connect(subG).connect(out);
+            sub.start(t0);
+            sub.stop(Math.min(windowDurSec, t0 + 0.32));
+          }
           continue;
         }
 
@@ -1965,21 +2257,45 @@ export class VideoExportEngine {
             const rs = offlineCtx.createBufferSource();
             rs.buffer = lBuf;
             const rg = offlineCtx.createGain();
-            rg.gain.setValueAtTime(amp * 0.32, t0);
+            rg.gain.setValueAtTime(amp * 0.28, t0);
             rs.connect(rg).connect(out);
             rs.start(t0);
             if (lBuf.duration > 0.7) rs.stop(Math.min(windowDurSec, t0 + 0.7));
           }
+          // Warm distant battlefield thud + gentle blade air sweep (zero wooden clacks)
+          const thud = offlineCtx.createOscillator();
+          const tg = offlineCtx.createGain();
+          thud.type = 'sine';
+          thud.frequency.setValueAtTime(84, t0);
+          thud.frequency.exponentialRampToValueAtTime(32, t0 + 0.14);
+          tg.gain.setValueAtTime(amp * 0.22, t0);
+          tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+          thud.connect(tg).connect(out);
+          thud.start(t0);
+          thud.stop(Math.min(windowDurSec, t0 + 0.18));
+
+          const lSrc = offlineCtx.createBufferSource();
+          lSrc.buffer = noiseBuf;
+          const lBp = offlineCtx.createBiquadFilter();
+          lBp.type = 'bandpass';
+          lBp.frequency.setValueAtTime(860, t0);
+          lBp.frequency.exponentialRampToValueAtTime(340, t0 + 0.12);
+          const lg = offlineCtx.createGain();
+          lg.gain.setValueAtTime(amp * 0.14, t0);
+          lg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+          lSrc.connect(lBp).connect(lg).connect(out);
+          lSrc.start(t0);
+          lSrc.stop(Math.min(windowDurSec, t0 + 0.14));
           continue;
         }
 
         if (ev.domain === 'ui') {
           const uOsc = offlineCtx.createOscillator();
           const ug = offlineCtx.createGain();
-          uOsc.type = 'triangle';
+          uOsc.type = 'sine';
           uOsc.frequency.setValueAtTime(ev.action === 'level_up' || ev.action === 'immortal' ? 523.25 : 680, t0);
           uOsc.frequency.exponentialRampToValueAtTime(ev.action === 'level_up' ? 1046.5 : 880, t0 + 0.22);
-          ug.gain.setValueAtTime(amp * 0.28, t0);
+          ug.gain.setValueAtTime(amp * 0.26, t0);
           ug.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
           uOsc.connect(ug).connect(sfxBus);
           uOsc.start(t0);
@@ -1990,7 +2306,7 @@ export class VideoExportEngine {
       // 2C. Spatial 3D fallback cues for any moments not already covered by AudioDirector events
       const cueStartIdx = lowerBoundTime(cues, windowStartSec);
       const cueEndIdx = lowerBoundTime(cues, windowEndSec - 0.015);
-      const maxWindowCues = Math.max(350, Math.round(windowDurSec * 12));
+      const maxWindowCues = Math.max(550, Math.round(windowDurSec * 20));
       let scheduledCues = 0;
       let lastCueT = -1;
       for (let i = cueStartIdx; i < cueEndIdx && scheduledCues < maxWindowCues; i++) {
@@ -2003,27 +2319,38 @@ export class VideoExportEngine {
             continue;
           }
         }
-        if (cue.kind !== 'flip' && cue.kind !== 'explosion' && cue.kind !== 'roar' && t0 - lastCueT < 0.038) {
+        if (cue.kind !== 'flip' && cue.kind !== 'explosion' && cue.kind !== 'roar' && t0 - lastCueT < 0.025) {
           continue;
         }
         lastCueT = t0;
         scheduledCues++;
 
         const { node: spatialOut, gainScale } = makeSpatialTarget(cue.timeSec, cue.worldPos, sfxBus);
-        const ampBase = Math.min(0.72, sfxLevel * cue.intensity * gainScale);
+        const ampBase = Math.min(0.74, sfxLevel * cue.intensity * gainScale);
 
         if (cue.kind === 'footstep') {
+          const thud = offlineCtx.createOscillator();
+          const tg = offlineCtx.createGain();
+          thud.type = 'sine';
+          thud.frequency.setValueAtTime(92, t0);
+          thud.frequency.exponentialRampToValueAtTime(34, t0 + 0.055);
+          tg.gain.setValueAtTime(ampBase * 0.2, t0);
+          tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+          thud.connect(tg).connect(spatialOut);
+          thud.start(t0);
+          thud.stop(Math.min(windowDurSec, t0 + 0.065));
+
           const nSrc = offlineCtx.createBufferSource();
           nSrc.buffer = noiseBuf;
           const lp = offlineCtx.createBiquadFilter();
           lp.type = 'lowpass';
-          lp.frequency.setValueAtTime(480 + (i % 4) * 60, t0);
+          lp.frequency.setValueAtTime(320 + (i % 3) * 40, t0);
           const g = offlineCtx.createGain();
-          g.gain.setValueAtTime(ampBase * 0.28, t0);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+          g.gain.setValueAtTime(ampBase * 0.14, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
           nSrc.connect(lp).connect(g).connect(spatialOut);
           nSrc.start(t0);
-          nSrc.stop(Math.min(windowDurSec, t0 + 0.07));
+          nSrc.stop(Math.min(windowDurSec, t0 + 0.055));
           continue;
         }
 

@@ -10,6 +10,7 @@ import {
   MovementPhysicsProfile,
   MovementSkillDefinition,
 } from './MovementCore';
+import type { MovementAudioAction } from './AudioTypes';
 import { TerrainSystem, WATER_LEVEL } from './terrain';
 import { SpatialEntry, SpatialHashGrid } from './SpatialHashGrid';
 import { ENGINE_TUNING_100 } from './UpgradeCatalog100';
@@ -122,7 +123,7 @@ export interface SupermanSkillSpec {
 }
 
 export const SUPERMAN_10_SKILLS: SupermanSkillSpec[] = [
-  { id: 'SUPER_DASH', nameVi: 'Siêu Bứt Tốc', hotkey: 'V', category: 'super_speed', cooldownSec: 2.0, descriptionVi: 'Bứt tốc siêu thanh mặt đất & không trung' },
+  { id: 'SUPER_DASH', nameVi: 'Siêu Bứt Tốc', hotkey: '=', category: 'super_speed', cooldownSec: 2.0, descriptionVi: 'Bứt tốc siêu thanh mặt đất & không trung' },
   { id: 'SKY_ROCKET', nameVi: 'Tiễn Không Vọt Trời', hotkey: 'Space', category: 'super_jump', cooldownSec: 1.5, descriptionVi: 'Phóng vọt thẳng lên tầng mây với sóng xung kích' },
   { id: 'HYPER_FLIGHT', nameVi: 'Siêu Phi Hành', hotkey: 'X', category: 'free_flight', cooldownSec: 0.6, descriptionVi: 'Bay tự do tốc độ cao định hướng chuẩn xác' },
   { id: 'FLASH_BLINK', nameVi: 'Thuấn Di Tia Chớp', hotkey: 'P', category: 'teleport_dash', cooldownSec: 2.2, descriptionVi: 'Dịch chuyển lướt chớp 32m không xuyên tường' },
@@ -155,6 +156,7 @@ export interface MovementStepInput {
 
 export interface MovementHooks {
   onPlaySfx?: (kind: MovementAudioKind, pos: THREE.Vector3) => void;
+  onPlayMovementAction?: (action: MovementAudioAction, pos: THREE.Vector3) => void;
   onCameraShake?: (intensity: number, duration: number) => void;
   onComboTrigger?: (label: string, colorHex: number, pos: THREE.Vector3) => void;
   onAoeImpact?: (pos: THREE.Vector3, radius: number, damageMult: number, colorHex: number) => void;
@@ -700,7 +702,74 @@ export class MovementEngine {
       }
     }
 
-    this.hooks.onPlaySfx?.(skill.audioKind, pos);
+    if (this.hooks.onPlayMovementAction) {
+      let mvAction: MovementAudioAction = 'high_speed_dash';
+      switch (skill.behavior) {
+        case 'speed_burst':
+          mvAction = 'extreme_sprint';
+          break;
+        case 'flight_toggle':
+          mvAction = 'free_flight';
+          break;
+        case 'super_jump':
+          mvAction = 'super_jump';
+          break;
+        case 'parkour_vault':
+          mvAction = 'parkour_vault';
+          break;
+        case 'teleport':
+          mvAction = 'teleport';
+          break;
+        case 'slide':
+          mvAction = 'slide';
+          break;
+        case 'aerial_spin':
+          mvAction = 'aerial_spin';
+          break;
+        case 'grapple':
+          mvAction = 'grappling_hook';
+          break;
+        case 'lightning_dash':
+          mvAction = 'high_speed_dash';
+          break;
+        case 'wall_run':
+          mvAction = 'wall_run';
+          break;
+        case 'meteor_drop':
+          mvAction = 'meteor_descent';
+          break;
+        case 'hover':
+          mvAction = 'hovering';
+          break;
+        case 'multi_jump':
+          mvAction = state.jumpCount >= 3 ? 'triple_jump' : 'double_jump';
+          break;
+        case 'water_run':
+          mvAction = 'water_running';
+          break;
+        case 'spiral_flight':
+          mvAction = 'spiral_flight';
+          break;
+        case 'pursuit_lock':
+          mvAction = 'pursuit_lock';
+          break;
+        case 'aerial_chase':
+          mvAction = 'aerial_chase';
+          break;
+        case 'shadow_step':
+          mvAction = 'shadow_step';
+          break;
+        case 'world_travel':
+          mvAction = 'world_travel';
+          break;
+        case 'god_mode':
+          mvAction = 'god_movement';
+          break;
+      }
+      this.hooks.onPlayMovementAction(mvAction, pos);
+    } else {
+      this.hooks.onPlaySfx?.(skill.audioKind, pos);
+    }
     this.registerComboStep(state, skill.categoryId, pos, skill.vfxColorHex);
     return skill;
   }
@@ -1341,7 +1410,11 @@ export class MovementEngine {
             this.vfx.spawnGroundCrack(pos.x, surfaceY + 0.03, pos.z, state.meteorImpactRadius * 0.8, true);
             this.vfx.spawnDebrisDust(pos.x, surfaceY, pos.z, state.meteorImpactRadius * 0.65, 16);
             this.vfx.spawnChiExplosion(pos.x, surfaceY + 0.5, pos.z, state.meteorColor, state.meteorImpactRadius);
-            this.hooks.onPlaySfx?.('meteor', pos);
+            if (this.hooks.onPlayMovementAction) {
+              this.hooks.onPlayMovementAction('meteor_landing', pos);
+            } else {
+              this.hooks.onPlaySfx?.('meteor', pos);
+            }
             this.hooks.onCameraShake?.(0.18, 0.22);
           }
           this.hooks.onAoeImpact?.(pos, state.meteorImpactRadius, state.meteorDamageMult, state.meteorColor);
@@ -1350,7 +1423,11 @@ export class MovementEngine {
           if (!quietMode) {
             this.vfx.spawnShockwave(pos.x, surfaceY + 0.05, pos.z, prof.accentColorHex, 0.3, 3.8, 0.32);
             this.vfx.spawnDebrisDust(pos.x, surfaceY, pos.z, 2.8, 8);
-            this.hooks.onPlaySfx?.('land', pos);
+            if (this.hooks.onPlayMovementAction) {
+              this.hooks.onPlayMovementAction('heavy_landing', pos);
+            } else {
+              this.hooks.onPlaySfx?.('land', pos);
+            }
           }
           state.landingTimer = 0.2;
         } else if (state.vy < -6 && !quietMode) {
@@ -1391,7 +1468,11 @@ export class MovementEngine {
           state.waterStepAccum = 0.16;
           this.vfx.spawnShockwave(pos.x, WATER_LEVEL + 0.05, pos.z, 0x7dd3fc, 0.25, 2.2, 0.35);
           this.vfx.spawnBurst(pos.x, WATER_LEVEL + 0.15, pos.z, 0xe0f2fe, 5, 4.2, 0.45);
-          this.hooks.onPlaySfx?.('water', pos);
+          if (this.hooks.onPlayMovementAction) {
+            this.hooks.onPlayMovementAction('water_running', pos);
+          } else {
+            this.hooks.onPlaySfx?.('water', pos);
+          }
         }
       }
 

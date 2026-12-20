@@ -12,6 +12,15 @@ import { SolidObstacle } from './environment';
 
 const SETTINGS_STORAGE_KEY = 'omega_audio_settings_v1';
 
+const finiteOr = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+const clampFinite = (v: number, min: number, max: number, fallback: number): number =>
+  Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+
+const isFiniteVec3 = (v: { x: number; y: number; z: number } | undefined | null): v is { x: number; y: number; z: number } =>
+  Boolean(v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z));
+
 const QUALITY_VOICE_CAPS: Record<SoundQuality, number> = {
   low: 18,
   medium: 28,
@@ -91,13 +100,71 @@ export class AudioMixer {
   private duckCurrent = 1.0;
   private duckHoldTimer = 0;
 
+  // Stability, Auto-Resume & Self-Healing Master Guard
+  private userInteracted = false;
+  private masterAnalyser: AnalyserNode | null = null;
+  private analyserProbeBuf: Float32Array | null = null;
+  private healthCheckAccum = 0;
+  private lastRecoveryAt = 0;
+  private lifecycleBound = false;
+
   public culledCount = 0;
   public throttledCount = 0;
   public stolenCount = 0;
   public occludedCount = 0;
 
   constructor(initialSettings?: Partial<AudioSettings>) {
-    this.settings = { ...this.loadSettings(), ...initialSettings };
+    this.settings = this.sanitizeSettings({ ...this.loadSettings(), ...initialSettings });
+    this.bindLifecycleListeners();
+  }
+
+  private sanitizeSettings(raw: Partial<AudioSettings>): AudioSettings {
+    const d = DEFAULT_AUDIO_SETTINGS;
+    return {
+      ...d,
+      ...raw,
+      masterVolume: clampFinite(finiteOr(raw.masterVolume, d.masterVolume), 0, 1, d.masterVolume),
+      musicVolume: clampFinite(finiteOr(raw.musicVolume, d.musicVolume), 0, 1, d.musicVolume),
+      bassVolume: clampFinite(finiteOr(raw.bassVolume, d.bassVolume), 0, 1, d.bassVolume),
+      kickVolume: clampFinite(finiteOr(raw.kickVolume, d.kickVolume), 0, 1, d.kickVolume),
+      sfxVolume: clampFinite(finiteOr(raw.sfxVolume, d.sfxVolume), 0, 1, d.sfxVolume),
+      bossVolume: clampFinite(finiteOr(raw.bossVolume, d.bossVolume), 0, 1, d.bossVolume),
+      dialogueVolume: clampFinite(finiteOr(raw.dialogueVolume, d.dialogueVolume), 0, 1, d.dialogueVolume),
+      playerVoiceVolume: clampFinite(finiteOr(raw.playerVoiceVolume, d.playerVoiceVolume ?? 0.92), 0, 1, 0.92),
+      allyVoiceVolume: clampFinite(finiteOr(raw.allyVoiceVolume, d.allyVoiceVolume ?? 0.82), 0, 1, 0.82),
+      enemyVoiceVolume: clampFinite(finiteOr(raw.enemyVoiceVolume, d.enemyVoiceVolume ?? 0.78), 0, 1, 0.78),
+      bossVoiceVolume: clampFinite(finiteOr(raw.bossVoiceVolume, d.bossVoiceVolume ?? 0.95), 0, 1, 0.95),
+      crowdVoiceVolume: clampFinite(finiteOr(raw.crowdVoiceVolume, d.crowdVoiceVolume ?? 0.64), 0, 1, 0.64),
+      environmentVolume: clampFinite(finiteOr(raw.environmentVolume, d.environmentVolume), 0, 1, d.environmentVolume),
+      weatherVolume: clampFinite(finiteOr(raw.weatherVolume, d.weatherVolume), 0, 1, d.weatherVolume),
+      combatVolume: clampFinite(finiteOr(raw.combatVolume, d.combatVolume), 0, 1, d.combatVolume),
+    };
+  }
+
+  private onLifecycleResume = () => {
+    if (this.muted || !this.userInteracted || !this.ctx) return;
+    const state = this.ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
+  };
+
+  private bindLifecycleListeners() {
+    if (this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+    window.addEventListener('focus', this.onLifecycleResume);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onLifecycleResume);
+    }
+  }
+
+  private unbindLifecycleListeners() {
+    if (!this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = false;
+    window.removeEventListener('focus', this.onLifecycleResume);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onLifecycleResume);
+    }
   }
 
   private loadSettings(): AudioSettings {
@@ -108,7 +175,7 @@ export class AudioMixer {
       const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (!raw) return { ...DEFAULT_AUDIO_SETTINGS };
       const parsed = JSON.parse(raw) as Partial<AudioSettings>;
-      return { ...DEFAULT_AUDIO_SETTINGS, ...parsed };
+      return this.sanitizeSettings(parsed);
     } catch {
       return { ...DEFAULT_AUDIO_SETTINGS };
     }
@@ -124,13 +191,19 @@ export class AudioMixer {
   }
 
   public updateSettings(patch: Partial<AudioSettings>) {
-    this.settings = { ...this.settings, ...patch };
+    this.settings = this.sanitizeSettings({ ...this.settings, ...patch });
     this.saveSettings();
     this.applyBusGains();
   }
 
   public setMuted(muted: boolean) {
-    this.muted = muted;
+    this.muted = Boolean(muted);
+    if (!this.muted && this.ctx) {
+      const state = this.ctx.state as string;
+      if (state === 'suspended' || state === 'interrupted') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
     this.applyBusGains();
   }
 
@@ -144,20 +217,36 @@ export class AudioMixer {
       const AudioCtx = g.AudioContext || g.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.ctx.onstatechange = () => {
+          if (!this.ctx) return;
+          if (this.ctx.state === 'running') {
+            this.userInteracted = true;
+            this.applyBusGains();
+          } else if (!this.muted && this.userInteracted && ((this.ctx.state as string) === 'suspended' || (this.ctx.state as string) === 'interrupted')) {
+            this.ctx.resume().catch(() => {});
+          }
+        };
         this.buildMixerGraph(this.ctx);
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (this.ctx && !this.muted) {
+      const state = this.ctx.state as string;
+      if (state === 'running') {
+        this.userInteracted = true;
+      } else if (state === 'suspended' || state === 'interrupted') {
+        this.ctx.resume().catch(() => {});
+      }
     }
     return this.ctx;
   }
 
   public unlock(): boolean {
+    this.userInteracted = true;
     if (this.muted) return false;
     const ctx = this.ensureContext();
     if (!ctx) return false;
-    if (ctx.state === 'suspended') {
+    const state = ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
       ctx.resume().catch(() => {});
     }
     return ctx.state === 'running';
@@ -180,9 +269,24 @@ export class AudioMixer {
     limiter.release.setValueAtTime(0.11, now);
     limiter.connect(ctx.destination);
     if (typeof ctx.createMediaStreamDestination === 'function') {
-      const mDest = ctx.createMediaStreamDestination();
-      limiter.connect(mDest);
-      this.mediaDest = mDest;
+      try {
+        const mDest = this.mediaDest || ctx.createMediaStreamDestination();
+        limiter.connect(mDest);
+        this.mediaDest = mDest;
+      } catch {
+        // Ignore MediaStreamDestination unavailability
+      }
+    }
+    if (typeof ctx.createAnalyser === 'function') {
+      try {
+        const an = ctx.createAnalyser();
+        an.fftSize = 32;
+        limiter.connect(an);
+        this.masterAnalyser = an;
+        this.analyserProbeBuf = new Float32Array(an.fftSize);
+      } catch {
+        this.masterAnalyser = null;
+      }
     }
     this.limiter = limiter;
 
@@ -195,7 +299,7 @@ export class AudioMixer {
     glueComp.connect(limiter);
 
     const masterBus = ctx.createGain();
-    // Low-end sub-rumble protection (26 Hz HPF) keeps mixes tight on laptops & headphones
+    // Low-end sub-rumble protection (32 Hz HPF) keeps mixes tight on laptops & headphones
     if (typeof ctx.createBiquadFilter === 'function') {
       const hpf = ctx.createBiquadFilter();
       hpf.type = 'highpass';
@@ -265,6 +369,87 @@ export class AudioMixer {
     this.initReverbSend(ctx, masterBus);
     this.applyBusGains();
     this.assetBank.warmCoreSamples(ctx);
+  }
+
+  /**
+   * Emergency self-healing recovery if any IIR filter or dynamics node in the master chain
+   * latches NaN/Infinity due to a browser/audio driver hiccup. Keeps permanent bus nodes intact.
+   */
+  private rebuildMasteringChain(ctx: AudioContext) {
+    const now = ctx.currentTime;
+    try {
+      this.lowEndGuard?.disconnect();
+    } catch {}
+    try {
+      this.limiter?.disconnect();
+    } catch {}
+    try {
+      this.reverbConvolver?.disconnect();
+    } catch {}
+    try {
+      this.reverbDelay?.disconnect();
+      this.reverbFeedback?.disconnect();
+      this.reverbWetGain?.disconnect();
+    } catch {}
+
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.setValueAtTime(-2.5, now);
+    limiter.knee.setValueAtTime(0, now);
+    limiter.ratio.setValueAtTime(20, now);
+    limiter.attack.setValueAtTime(0.002, now);
+    limiter.release.setValueAtTime(0.11, now);
+    limiter.connect(ctx.destination);
+    if (this.mediaDest) {
+      try {
+        limiter.connect(this.mediaDest);
+      } catch {}
+    }
+    if (typeof ctx.createAnalyser === 'function') {
+      try {
+        const an = ctx.createAnalyser();
+        an.fftSize = 32;
+        limiter.connect(an);
+        this.masterAnalyser = an;
+        this.analyserProbeBuf = new Float32Array(an.fftSize);
+      } catch {
+        this.masterAnalyser = null;
+      }
+    }
+    this.limiter = limiter;
+
+    const glueComp = ctx.createDynamicsCompressor();
+    glueComp.threshold.setValueAtTime(-16, now);
+    glueComp.knee.setValueAtTime(16, now);
+    glueComp.ratio.setValueAtTime(3.2, now);
+    glueComp.attack.setValueAtTime(0.008, now);
+    glueComp.release.setValueAtTime(0.16, now);
+    glueComp.connect(limiter);
+
+    if (this.masterBus) {
+      try {
+        this.masterBus.disconnect();
+      } catch {}
+      if (typeof ctx.createBiquadFilter === 'function') {
+        const hpf = ctx.createBiquadFilter();
+        hpf.type = 'highpass';
+        hpf.frequency.setValueAtTime(32, now);
+        hpf.Q.setValueAtTime(0.7, now);
+        this.masterBus.connect(hpf);
+        hpf.connect(glueComp);
+        this.lowEndGuard = hpf;
+      } else {
+        this.masterBus.connect(glueComp);
+      }
+      this.initReverbSend(ctx, this.masterBus);
+    }
+
+    this.duckCurrent = 1.0;
+    this.duckTarget = 1.0;
+    this.duckHoldTimer = 0;
+    if (this.musicDuckGain) this.musicDuckGain.gain.setValueAtTime(1, now);
+    if (this.bassDuckGain) this.bassDuckGain.gain.setValueAtTime(1, now);
+    if (this.envDuckGain) this.envDuckGain.gain.setValueAtTime(1, now);
+    this.applyBusGains();
   }
 
   private initNoiseBuffers(ctx: AudioContext) {
@@ -408,13 +593,18 @@ export class AudioMixer {
   public applyBusGains() {
     if (!this.ctx || !this.masterBus) return;
     const now = this.ctx.currentTime;
+    if (!Number.isFinite(now)) return;
     const s = this.settings;
-    const masterVal = this.muted ? 0 : Math.max(0, Math.min(1, s.masterVolume)) * 0.62;
+    const safeMaster = clampFinite(s.masterVolume, 0, 1, DEFAULT_AUDIO_SETTINGS.masterVolume);
+    const masterVal = this.muted ? 0 : safeMaster * 0.62;
     this.masterBus.gain.setTargetAtTime(masterVal, now, 0.04);
 
     const setBus = (name: AudioBusName, val: number) => {
       const node = this.buses[name];
-      if (node) node.gain.setTargetAtTime(Math.max(0, Math.min(1.05, val)), now, 0.05);
+      if (node) {
+        const clean = clampFinite(val, 0, 1.05, 0.5);
+        node.gain.setTargetAtTime(clean, now, 0.05);
+      }
     };
 
     setBus('music', s.dynamicMusic ? s.musicVolume * 0.48 : 0);
@@ -473,22 +663,29 @@ export class AudioMixer {
   }
 
   public triggerDucking(level = 0.42, holdSec = 0.9) {
-    this.duckTarget = Math.min(this.duckTarget, level);
-    this.duckHoldTimer = Math.max(this.duckHoldTimer, holdSec);
+    const safeLevel = clampFinite(level, 0.25, 1.0, 0.42);
+    const safeHold = clampFinite(holdSec, 0, 6.0, 0.9);
+    this.duckTarget = Math.min(this.duckTarget, safeLevel);
+    this.duckHoldTimer = Math.max(this.duckHoldTimer, safeHold);
   }
 
   /** Fast sidechain pump triggered by Kick hits so Bass & Music breathe cleanly without mud. */
   public triggerKickSidechain(depth = 0.38, releaseSec = 0.14) {
     if (!this.ctx || !this.bassDuckGain) return;
     const now = this.ctx.currentTime;
-    const dip = Math.max(0.22, Math.min(0.95, 1 - depth));
+    if (!Number.isFinite(now)) return;
+    const safeDepth = clampFinite(depth, 0.05, 0.72, 0.35);
+    const safeRel = clampFinite(releaseSec, 0.05, 0.9, 0.14);
+    const dip = clampFinite(1 - safeDepth, 0.22, 0.95, 0.65);
     this.bassDuckGain.gain.cancelScheduledValues(now);
     this.bassDuckGain.gain.setValueAtTime(dip, now);
-    this.bassDuckGain.gain.exponentialRampToValueAtTime(1.0, now + Math.max(0.05, releaseSec));
+    this.bassDuckGain.gain.exponentialRampToValueAtTime(1.0, now + safeRel);
     if (this.musicDuckGain) {
+      const curDuck = clampFinite(this.duckCurrent, 0.25, 1.0, 1.0);
+      const startDuck = clampFinite(Math.min(curDuck, 0.72 + 0.28 * dip), 0.25, 1.0, 0.9);
       this.musicDuckGain.gain.cancelScheduledValues(now);
-      this.musicDuckGain.gain.setValueAtTime(Math.min(this.duckCurrent, 0.72 + 0.28 * dip), now);
-      this.musicDuckGain.gain.setTargetAtTime(this.duckCurrent, now + 0.02, releaseSec * 0.45);
+      this.musicDuckGain.gain.setValueAtTime(startDuck, now);
+      this.musicDuckGain.gain.setTargetAtTime(curDuck, now + 0.02, safeRel * 0.45);
     }
   }
 
@@ -503,48 +700,98 @@ export class AudioMixer {
     up: { x: number; y: number; z: number },
     velocity?: { x: number; y: number; z: number },
   ) {
+    if (!isFiniteVec3(pos)) return;
+    let fx = isFiniteVec3(forward) ? forward.x : 0;
+    let fy = isFiniteVec3(forward) ? forward.y : 0;
+    let fz = isFiniteVec3(forward) ? forward.z : -1;
+    const fLen = Math.hypot(fx, fy, fz);
+    if (fLen < 1e-4) {
+      fx = 0; fy = 0; fz = -1;
+    } else {
+      fx /= fLen; fy /= fLen; fz /= fLen;
+    }
+
+    let ux = isFiniteVec3(up) ? up.x : 0;
+    let uy = isFiniteVec3(up) ? up.y : 1;
+    let uz = isFiniteVec3(up) ? up.z : 0;
+    const uLen = Math.hypot(ux, uy, uz);
+    if (uLen < 1e-4) {
+      ux = 0; uy = 1; uz = 0;
+    } else {
+      ux /= uLen; uy /= uLen; uz /= uLen;
+    }
+
     this.listenerPos.x = pos.x;
     this.listenerPos.y = pos.y;
     this.listenerPos.z = pos.z;
-    this.listenerFwd.x = forward.x;
-    this.listenerFwd.y = forward.y;
-    this.listenerFwd.z = forward.z;
-    this.listenerUp.x = up.x;
-    this.listenerUp.y = up.y;
-    this.listenerUp.z = up.z;
-    if (velocity) {
-      this.listenerVel.x = velocity.x;
-      this.listenerVel.y = velocity.y;
-      this.listenerVel.z = velocity.z;
+    this.listenerFwd.x = fx;
+    this.listenerFwd.y = fy;
+    this.listenerFwd.z = fz;
+    this.listenerUp.x = ux;
+    this.listenerUp.y = uy;
+    this.listenerUp.z = uz;
+    if (velocity && isFiniteVec3(velocity)) {
+      this.listenerVel.x = clampFinite(velocity.x, -250, 250, 0);
+      this.listenerVel.y = clampFinite(velocity.y, -250, 250, 0);
+      this.listenerVel.z = clampFinite(velocity.z, -250, 250, 0);
     }
 
     if (!this.ctx) return;
     const l = this.ctx.listener;
     const now = this.ctx.currentTime;
+    if (!Number.isFinite(now)) return;
     if ('positionX' in l && l.positionX) {
       l.positionX.setValueAtTime(pos.x, now);
       l.positionY.setValueAtTime(pos.y, now);
       l.positionZ.setValueAtTime(pos.z, now);
-      l.forwardX.setValueAtTime(forward.x, now);
-      l.forwardY.setValueAtTime(forward.y, now);
-      l.forwardZ.setValueAtTime(forward.z, now);
-      l.upX.setValueAtTime(up.x, now);
-      l.upY.setValueAtTime(up.y, now);
-      l.upZ.setValueAtTime(up.z, now);
+      l.forwardX.setValueAtTime(fx, now);
+      l.forwardY.setValueAtTime(fy, now);
+      l.forwardZ.setValueAtTime(fz, now);
+      l.upX.setValueAtTime(ux, now);
+      l.upY.setValueAtTime(uy, now);
+      l.upZ.setValueAtTime(uz, now);
     } else if (typeof (l as unknown as { setPosition?: (...args: number[]) => void }).setPosition === 'function') {
       (l as unknown as { setPosition: (...args: number[]) => void }).setPosition(pos.x, pos.y, pos.z);
-      (l as unknown as { setOrientation?: (...args: number[]) => void }).setOrientation?.(
-        forward.x,
-        forward.y,
-        forward.z,
-        up.x,
-        up.y,
-        up.z,
-      );
+      (l as unknown as { setOrientation?: (...args: number[]) => void }).setOrientation?.(fx, fy, fz, ux, uy, uz);
     }
   }
 
   public stepFrame(realDt: number) {
+    const dt = Number.isFinite(realDt) ? Math.max(0.0005, Math.min(0.1, realDt)) : 0.016;
+
+    // 0. Keep AudioContext running once unlocked, and self-heal if mastering chain ever latches NaN
+    if (this.ctx && !this.muted) {
+      const state = this.ctx.state as string;
+      if (state === 'running') {
+        this.userInteracted = true;
+      } else if (this.userInteracted && (state === 'suspended' || state === 'interrupted')) {
+        this.ctx.resume().catch(() => {});
+      }
+
+      if (this.masterAnalyser && this.analyserProbeBuf) {
+        this.healthCheckAccum += dt;
+        if (this.healthCheckAccum >= 0.4) {
+          this.healthCheckAccum = 0;
+          try {
+            this.masterAnalyser.getFloatTimeDomainData(this.analyserProbeBuf);
+            let poisoned = false;
+            for (let i = 0; i < this.analyserProbeBuf.length; i++) {
+              if (!Number.isFinite(this.analyserProbeBuf[i])) {
+                poisoned = true;
+                break;
+              }
+            }
+            if (poisoned && (typeof performance === 'undefined' || performance.now() - this.lastRecoveryAt > 1000)) {
+              this.lastRecoveryAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+              this.rebuildMasteringChain(this.ctx);
+            }
+          } catch {
+            // Ignore analyser read failures
+          }
+        }
+      }
+    }
+
     // 1. Prune expired voices
     const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (let i = this.activeVoices.length - 1; i >= 0; i--) {
@@ -559,17 +806,29 @@ export class AudioMixer {
     }
 
     // 2. Smooth sidechain / dialogue / boss-roar ducking recovery
+    if (!Number.isFinite(this.duckCurrent)) this.duckCurrent = 1.0;
+    if (!Number.isFinite(this.duckTarget)) this.duckTarget = 1.0;
+    if (!Number.isFinite(this.duckHoldTimer)) this.duckHoldTimer = 0;
+
     if (this.duckHoldTimer > 0) {
-      this.duckHoldTimer -= realDt;
+      this.duckHoldTimer -= dt;
       if (this.duckHoldTimer <= 0) {
+        this.duckHoldTimer = 0;
         this.duckTarget = 1.0;
       }
     }
-    this.duckCurrent += (this.duckTarget - this.duckCurrent) * Math.min(1, realDt * 8.5);
+    this.duckCurrent = clampFinite(
+      this.duckCurrent + (this.duckTarget - this.duckCurrent) * Math.min(1, dt * 8.5),
+      0.22,
+      1.0,
+      1.0,
+    );
     if (this.ctx && this.musicDuckGain && this.envDuckGain) {
       const t = this.ctx.currentTime;
-      this.musicDuckGain.gain.setTargetAtTime(this.duckCurrent, t, 0.06);
-      this.envDuckGain.gain.setTargetAtTime(0.45 + this.duckCurrent * 0.55, t, 0.06);
+      if (Number.isFinite(t)) {
+        this.musicDuckGain.gain.setTargetAtTime(this.duckCurrent, t, 0.06);
+        this.envDuckGain.gain.setTargetAtTime(0.45 + this.duckCurrent * 0.55, t, 0.06);
+      }
     }
   }
 
@@ -655,33 +914,41 @@ export class AudioMixer {
     if (!ctx || !busNode) return null;
 
     const priority = opts?.priority ?? 5;
-    const maxDist = opts?.maxDistance ?? QUALITY_MAX_DIST[this.settings.soundQuality];
+    const maxDist = clampFinite(opts?.maxDistance ?? QUALITY_MAX_DIST[this.settings.soundQuality], 10, 1200, 118);
 
     let distance = 0;
-    let dopplerScale = opts?.pitchScale ?? 1.0;
+    let dopplerScale = clampFinite(opts?.pitchScale ?? 1.0, 0.4, 2.5, 1.0);
     let occlusion = 0;
+    const validWorldPos = isFiniteVec3(opts?.worldPos) ? opts!.worldPos : undefined;
+    if (opts?.worldPos && !validWorldPos) {
+      // Never allow NaN coordinates to bypass culling or poison PannerNode
+      this.culledCount++;
+      return null;
+    }
 
-    if (opts?.worldPos) {
-      const dx = opts.worldPos.x - this.listenerPos.x;
-      const dy = opts.worldPos.y - this.listenerPos.y;
-      const dz = opts.worldPos.z - this.listenerPos.z;
+    if (validWorldPos) {
+      const dx = validWorldPos.x - this.listenerPos.x;
+      const dy = validWorldPos.y - this.listenerPos.y;
+      const dz = validWorldPos.z - this.listenerPos.z;
       distance = Math.hypot(dx, dy, dz);
-      if (!opts.bypassCulling && distance > maxDist) {
+      if (!Number.isFinite(distance) || (!opts?.bypassCulling && distance > maxDist)) {
         this.culledCount++;
         return null;
       }
 
-      if (opts.velocity && distance > 1.5) {
+      if (opts?.velocity && isFiniteVec3(opts.velocity) && distance > 1.5) {
         const inv = 1 / distance;
         const radialVel =
           (opts.velocity.x - this.listenerVel.x) * (dx * inv) +
           (opts.velocity.y - this.listenerVel.y) * (dy * inv) +
           (opts.velocity.z - this.listenerVel.z) * (dz * inv);
         // Subtle cinematic Doppler effect (speed of sound = 343 m/s)
-        dopplerScale *= Math.max(0.86, Math.min(1.16, 1 - radialVel / 343));
+        if (Number.isFinite(radialVel)) {
+          dopplerScale *= clampFinite(1 - radialVel / 343, 0.86, 1.16, 1.0);
+        }
       }
 
-      occlusion = this.computeOcclusion(opts.worldPos, distance);
+      occlusion = clampFinite(this.computeOcclusion(validWorldPos, distance), 0, 0.85, 0);
     }
 
     if (opts?.throttleKey && !this.canTrigger(opts.throttleKey, opts.throttleMs ?? 45)) {
@@ -720,6 +987,8 @@ export class AudioMixer {
 
     const lod: AudioLodLevel = distance < 24 ? 'near' : distance < 64 ? 'mid' : 'far';
     const now = ctx.currentTime;
+    if (!Number.isFinite(now)) return null;
+    const safeDur = clampFinite(durationSec, 0.05, 10, 0.35);
     const voiceGain = ctx.createGain();
     voiceGain.gain.setValueAtTime(1.0, now);
 
@@ -730,17 +999,17 @@ export class AudioMixer {
     if (occlusion > 0.08 && typeof ctx.createBiquadFilter === 'function') {
       const occFilter = ctx.createBiquadFilter();
       occFilter.type = 'lowpass';
-      const cutoff = Math.max(680, 18000 * Math.pow(1 - occlusion, 2.2));
+      const cutoff = clampFinite(18000 * Math.pow(1 - occlusion, 2.2), 680, 18000, 12000);
       occFilter.frequency.setValueAtTime(cutoff, now);
       chainTail.connect(occFilter);
       chainTail = occFilter;
       extraNodes.push(occFilter);
-      const occAtten = 1 - occlusion * 0.42;
+      const occAtten = clampFinite(1 - occlusion * 0.42, 0.2, 1.0, 1.0);
       voiceGain.gain.setValueAtTime(occAtten, now);
     }
 
     // Real 3D Spatial PannerNode (HRTF or Equalpower)
-    if (this.settings.spatialAudio && opts?.worldPos && typeof ctx.createPanner === 'function') {
+    if (this.settings.spatialAudio && validWorldPos && typeof ctx.createPanner === 'function') {
       const panner = ctx.createPanner();
       panner.panningModel =
         this.settings.outputMode === 'binaural' && lod === 'near' && this.settings.soundQuality !== 'low'
@@ -748,19 +1017,19 @@ export class AudioMixer {
           : 'equalpower';
       panner.distanceModel = 'inverse';
       panner.refDistance = 5.5;
-      panner.maxDistance = maxDist;
+      panner.maxDistance = Math.max(10, maxDist);
       panner.rolloffFactor = this.settings.outputMode === 'cinema' ? 0.85 : 1.05;
       panner.coneInnerAngle = 360;
       panner.coneOuterAngle = 360;
       if ('positionX' in panner && panner.positionX) {
-        panner.positionX.setValueAtTime(opts.worldPos.x, now);
-        panner.positionY.setValueAtTime(opts.worldPos.y, now);
-        panner.positionZ.setValueAtTime(opts.worldPos.z, now);
+        panner.positionX.setValueAtTime(validWorldPos.x, now);
+        panner.positionY.setValueAtTime(validWorldPos.y, now);
+        panner.positionZ.setValueAtTime(validWorldPos.z, now);
       } else if (typeof (panner as unknown as { setPosition?: (...args: number[]) => void }).setPosition === 'function') {
         (panner as unknown as { setPosition: (...args: number[]) => void }).setPosition(
-          opts.worldPos.x,
-          opts.worldPos.y,
-          opts.worldPos.z,
+          validWorldPos.x,
+          validWorldPos.y,
+          validWorldPos.z,
         );
       }
       chainTail.connect(panner);
@@ -768,14 +1037,14 @@ export class AudioMixer {
       extraNodes.push(panner);
     } else if (distance > 0) {
       // Fallback scalar distance attenuation if spatial audio disabled
-      const atten = 1 / (1 + distance * 0.05);
+      const atten = clampFinite(1 / (1 + distance * 0.05), 0.02, 1.0, 1.0);
       voiceGain.gain.setValueAtTime(voiceGain.gain.value * atten, now);
     }
 
     chainTail.connect(busNode);
 
     // Send proportional signal to Environmental Reverb & Canyon Delay
-    const sendAmt = opts?.reverbSend ?? (lod === 'far' ? 0.05 : 0.22);
+    const sendAmt = clampFinite(opts?.reverbSend ?? (lod === 'far' ? 0.05 : 0.22), 0, 0.75, 0.18);
     if (sendAmt > 0.02 && this.reverbConvolver && this.settings.soundQuality !== 'low') {
       const sendGain = ctx.createGain();
       sendGain.gain.setValueAtTime(sendAmt, now);
@@ -805,7 +1074,7 @@ export class AudioMixer {
       bus,
       priority,
       startedAt: nowPerf,
-      expiresAt: nowPerf + Math.max(0.08, durationSec) * 1000 + 80,
+      expiresAt: nowPerf + Math.max(0.08, safeDur) * 1000 + 80,
       cleanup: release,
     });
 
@@ -823,6 +1092,7 @@ export class AudioMixer {
   }
 
   public dispose() {
+    this.unbindLifecycleListeners();
     for (let i = 0; i < this.activeVoices.length; i++) {
       try {
         this.activeVoices[i].cleanup();
@@ -838,6 +1108,7 @@ export class AudioMixer {
     this.noiseBrown = null;
 
     if (this.ctx) {
+      this.ctx.onstatechange = null;
       this.ctx.close().catch(() => {});
       this.ctx = null;
     }
@@ -845,6 +1116,8 @@ export class AudioMixer {
     this.masterBus = null;
     this.lowEndGuard = null;
     this.limiter = null;
+    this.masterAnalyser = null;
+    this.analyserProbeBuf = null;
     this.mediaDest = null;
     this.bassDuckGain = null;
     this.buses = {};

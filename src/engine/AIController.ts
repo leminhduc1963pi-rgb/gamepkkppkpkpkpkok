@@ -838,9 +838,11 @@ export class AIController {
           const tHint = { id: target.id, name: target.name, pos: aimPos, radius: target.radius };
           if (f.movement.cooldowns[8] <= 0) {
             this.movementEngine.executeMovementSkill(f.movement, 'lightning_dash', f.pos, this._yawRef, obstacles, tHint);
+          } else if (f.movement.cooldowns[4] <= 0) {
+            this.movementEngine.executeMovementSkill(f.movement, 'teleport_dash', f.pos, this._yawRef, obstacles, tHint);
           } else if (f.movement.cooldowns[0] <= 0) {
             this.movementEngine.executeMovementSkill(f.movement, 'super_speed', f.pos, this._yawRef, obstacles, tHint);
-          } else if (f.movement.cooldowns[10] <= 0) {
+          } else if (f.movement.cooldowns[5] <= 0) {
             this.movementEngine.executeMovementSkill(f.movement, 'hyper_slide', f.pos, this._yawRef, obstacles, tHint);
           }
         }
@@ -980,22 +982,38 @@ export class AIController {
       f.yaw = this._yawRef.yaw;
       if (dist > 120 && f.movement.cooldowns[18] <= 0) {
         this.movementEngine.executeMovementSkill(f.movement, 'world_travel', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && dist > 38 && f.movement.cooldowns[19] <= 0 && f.movement.godModeTimer <= 0 && Math.random() < 0.03) {
+        this.movementEngine.executeMovementSkill(f.movement, 'god_movement', f.pos, this._yawRef, obstacles, tHint);
       } else if (dist > 80 && f.movement.grounded && f.movement.cooldowns[0] <= 0) {
         this.movementEngine.executeMovementSkill(f.movement, 'super_speed', f.pos, this._yawRef, obstacles, tHint);
+      } else if (dist > 20 && f.movement.cooldowns[4] <= 0 && Math.random() < 0.06) {
+        this.movementEngine.executeMovementSkill(f.movement, 'teleport_dash', f.pos, this._yawRef, obstacles, tHint);
       } else if (dist > 22 && f.movement.cooldowns[15] <= 0 && !f.movement.pursuitActive) {
         this.movementEngine.executeMovementSkill(f.movement, 'hunter_pursuit', f.pos, this._yawRef, obstacles, tHint);
-      } else if (!skipHeavySkills && dist > 16 && f.movement.grounded && f.movement.cooldowns[10] <= 0 && Math.random() < 0.055) {
+      } else if (!skipHeavySkills && dist > 16 && f.movement.grounded && f.movement.cooldowns[5] <= 0 && Math.random() < 0.065) {
         this.movementEngine.executeMovementSkill(f.movement, 'hyper_slide', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && dist > 14 && dist < 44 && f.movement.cooldowns[7] <= 0 && Math.random() < 0.045) {
+        this.movementEngine.executeMovementSkill(f.movement, 'grappling_hook', f.pos, this._yawRef, obstacles, tHint);
       } else if (!skipHeavySkills && dist > 18 && f.movement.grounded && f.movement.cooldowns[17] <= 0 && Math.random() < 0.04) {
         this.movementEngine.executeMovementSkill(f.movement, 'shadow_movement', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && dist > 9 && f.movement.grounded && f.movement.cooldowns[3] <= 0 && Math.random() < 0.05) {
+        this.movementEngine.executeMovementSkill(f.movement, 'parkour_master', f.pos, this._yawRef, obstacles, tHint);
       } else if (!skipHeavySkills && dist > 8 && f.movement.grounded && f.movement.cooldowns[2] <= 0 && Math.random() < 0.055) {
         this.movementEngine.executeMovementSkill(f.movement, 'super_jump', f.pos, this._yawRef, obstacles, tHint);
-      } else if (!skipHeavySkills && dist > 26 && f.movement.grounded && f.movement.cooldowns[1] <= 0 && Math.random() < 0.008) {
+      } else if (!skipHeavySkills && !f.movement.grounded && dist < 14 && f.movement.cooldowns[6] <= 0 && Math.random() < 0.07) {
+        this.movementEngine.executeMovementSkill(f.movement, 'aerial_spin', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && (aimPos.y - f.pos.y > 4 || !f.movement.grounded) && dist > 14 && f.movement.cooldowns[16] <= 0 && Math.random() < 0.045) {
+        this.movementEngine.executeMovementSkill(f.movement, 'aerial_chase', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && !f.movement.grounded && f.movement.cooldowns[11] <= 0 && f.movement.hoverTimer <= 0 && Math.random() < 0.03) {
+        this.movementEngine.executeMovementSkill(f.movement, 'hover_control', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && f.pos.y < 1.2 && f.movement.cooldowns[13] <= 0 && Math.random() < 0.035) {
+        this.movementEngine.executeMovementSkill(f.movement, 'water_run', f.pos, this._yawRef, obstacles, tHint);
+      } else if (!skipHeavySkills && dist > 26 && f.movement.grounded && f.movement.cooldowns[1] <= 0 && Math.random() < 0.015) {
         this.movementEngine.executeMovementSkill(f.movement, 'free_flight', f.pos, this._yawRef, obstacles, tHint);
         if (f.movement.isFlying) {
           f.movement.flightBurstTimer = 2.6;
         }
-      } else if (!skipHeavySkills && dist > 30 && f.movement.cooldowns[14] <= 0 && Math.random() < 0.01) {
+      } else if (!skipHeavySkills && dist > 30 && f.movement.cooldowns[14] <= 0 && Math.random() < 0.018) {
         this.movementEngine.executeMovementSkill(f.movement, 'spiral_flight', f.pos, this._yawRef, obstacles, tHint);
       }
       if (
