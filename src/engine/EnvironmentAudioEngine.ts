@@ -89,18 +89,7 @@ export class EnvironmentAudioEngine {
   }
 
   public scheduleThunderFromFlash(flashX: number, flashY: number, flashZ: number, listenerPos: { x: number; y: number; z: number }) {
-    if (
-      !Number.isFinite(flashX) ||
-      !Number.isFinite(flashY) ||
-      !Number.isFinite(flashZ) ||
-      !Number.isFinite(listenerPos.x) ||
-      !Number.isFinite(listenerPos.y) ||
-      !Number.isFinite(listenerPos.z)
-    ) {
-      return;
-    }
     const dist = Math.hypot(flashX - listenerPos.x, flashY - listenerPos.y, flashZ - listenerPos.z);
-    if (!Number.isFinite(dist)) return;
     // Speed of sound ~343 m/s, scaled comfortably for gameplay pacing
     const delay = Math.max(0.14, Math.min(2.1, dist / 343));
     this.pendingThunders.push({ delay, x: flashX, y: flashY, z: flashZ, distance: dist });
@@ -136,25 +125,20 @@ export class EnvironmentAudioEngine {
     this.ensureLoops(ctx, envBus);
 
     const now = ctx.currentTime;
-    if (!Number.isFinite(now)) return;
     const isSheltered = params.reverbEnv === 'cave' || params.reverbEnv === 'temple';
-    const safeSpeed = Number.isFinite(params.playerSpeed) ? Math.max(0, params.playerSpeed) : 0;
-    const safeAlt = Number.isFinite(params.altitudeMeters) ? Math.max(0, params.altitudeMeters) : 0;
-    const safeElapsed = Number.isFinite(elapsed) ? elapsed : 0;
-    const safeDt = Number.isFinite(realDt) ? Math.max(0.001, Math.min(0.2, realDt)) : 0.05;
 
     // 1. Dynamic Wind proportional to Player Speed + Altitude + Weather + Biome
-    const speedRatio = Math.min(1, safeSpeed / 38);
-    const altBoost = Math.min(0.4, safeAlt / 35);
+    const speedRatio = Math.min(1, params.playerSpeed / 38);
+    const altBoost = Math.min(0.4, params.altitudeMeters / 35);
     const weatherWind = params.weather === 'storm' ? 0.45 : params.weather === 'ash' ? 0.38 : params.weather === 'eclipse' ? 0.25 : 0.1;
     const biomeWind = params.biome === 'highlands' || params.mapId === 'snow_mountain' || params.mapId === 'sky_island' ? 0.22 : 0.05;
     const shelterAtten = isSheltered ? 0.35 : 1.0;
 
-    const windVol = Math.max(0.0001, Math.min(0.19, (0.014 + speedRatio * 0.095 + altBoost * 0.045 + weatherWind * 0.05 + biomeWind * 0.03) * shelterAtten));
-    const windFreq = Math.max(120, Math.min(3400, 260 + speedRatio * 1450 + altBoost * 420 + Math.sin(safeElapsed * 0.7) * 85));
+    const windVol = Math.min(0.19, (0.014 + speedRatio * 0.095 + altBoost * 0.045 + weatherWind * 0.05 + biomeWind * 0.03) * shelterAtten);
+    const windFreq = 260 + speedRatio * 1450 + altBoost * 420 + Math.sin(elapsed * 0.7) * 85;
     if (this.windGain && this.windFilter) {
       this.windGain.gain.setTargetAtTime(windVol, now, 0.12);
-      this.windFilter.frequency.setTargetAtTime(windFreq, now, 0.12);
+      this.windFilter.frequency.setTargetAtTime(Math.min(3400, windFreq), now, 0.12);
     }
 
     // 2. Storm Rain Volume & Shelter Filtering (clear outdoors vs muffled inside cave/temple)
@@ -176,7 +160,7 @@ export class EnvironmentAudioEngine {
     // 4. Process Speed-of-Sound Delayed Thunder Strikes
     for (let i = this.pendingThunders.length - 1; i >= 0; i--) {
       const th = this.pendingThunders[i];
-      th.delay -= safeDt;
+      th.delay -= realDt;
       if (th.delay <= 0) {
         this.pendingThunders.splice(i, 1);
         this.playThunderRoll(th.x, th.y, th.z, th.distance);
@@ -185,7 +169,7 @@ export class EnvironmentAudioEngine {
 
     // 5. Periodic Biome Nature & Atmosphere Accents (Birds, Volcano, Frost, War Horn, Cave Drip)
     if (this.mixer.settings.soundQuality !== 'low') {
-      this.natureAccentTimer -= safeDt;
+      this.natureAccentTimer -= realDt;
       if (this.natureAccentTimer <= 0) {
         this.natureAccentTimer = 3.2 + Math.random() * 4.5;
         this.playBiomeAccent(params.biome, params.mapId, params.weather, params.listenerPos);
@@ -194,7 +178,6 @@ export class EnvironmentAudioEngine {
   }
 
   private playThunderRoll(x: number, y: number, z: number, distance: number) {
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(distance)) return;
     if (!this.mixer.canTrigger('env_thunder', 1200)) return;
     const route = this.mixer.allocateRoute('environment', 1.8, {
       worldPos: { x, y: y + 18, z },
@@ -212,9 +195,9 @@ export class EnvironmentAudioEngine {
       crack.buffer = this.mixer.noiseWhite;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(Math.max(180, Math.min(3200, 1400 - distance * 5)), now);
+      bp.frequency.setValueAtTime(1400 - distance * 5, now);
       const cg = ctx.createGain();
-      cg.gain.setValueAtTime(Math.max(0.005, 0.18 * Math.max(0.25, 1 - distance / 180)), now);
+      cg.gain.setValueAtTime(0.18 * Math.max(0.25, 1 - distance / 180), now);
       cg.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
       crack.connect(bp).connect(cg).connect(input);
       crack.start(now);

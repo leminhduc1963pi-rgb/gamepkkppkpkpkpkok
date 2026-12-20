@@ -1857,18 +1857,17 @@ export class VideoExportEngine {
           const isSwing =
             ev.action === 'light_attack' ||
             ev.action === 'heavy_attack' ||
-            ev.action === 'fast_swing' ||
             ev.action === 'combo_attack' ||
             ev.action === 'bow_release' ||
             ev.action === 'ground_slash';
-          const cat = isSwing ? 'KICK' : isCrit ? 'EXPLOSIONS' : 'IMPACTS';
-          const realBuf = isSwing ? null : getSample(cat, i);
+          const cat = isSwing ? 'WEAPONS' : isCrit ? 'IMPACTS' : 'COMBAT';
+          const realBuf = getSample(cat, i);
           if (realBuf) {
             const rs = offlineCtx.createBufferSource();
             rs.buffer = realBuf;
-            rs.playbackRate.value = isCrit ? 0.92 : 0.94 + (i % 5) * 0.03;
+            rs.playbackRate.value = isCrit ? 0.92 : 0.96 + (i % 5) * 0.03;
             const rg = offlineCtx.createGain();
-            rg.gain.setValueAtTime(amp * (isCrit ? 0.56 : 0.42), t0);
+            rg.gain.setValueAtTime(amp * (isCrit ? 0.56 : 0.4), t0);
             rs.connect(rg).connect(out);
             rs.start(t0);
             if (realBuf.duration > 1.0) rs.stop(Math.min(windowDurSec, t0 + 1.0));
@@ -1920,26 +1919,26 @@ export class VideoExportEngine {
             nSrc.buffer = noiseBuf;
             const bp = offlineCtx.createBiquadFilter();
             bp.type = 'bandpass';
-            bp.frequency.setValueAtTime(isHeavy ? 540 : 780, t0);
-            bp.frequency.exponentialRampToValueAtTime(isHeavy ? 210 : 310, t0 + (isHeavy ? 0.22 : 0.16));
-            bp.Q.setValueAtTime(1.1, t0);
+            bp.frequency.setValueAtTime(isHeavy ? 620 : 1240, t0);
+            bp.frequency.exponentialRampToValueAtTime(isHeavy ? 260 : 480, t0 + (isHeavy ? 0.18 : 0.12));
+            bp.Q.setValueAtTime(1.3, t0);
             const ng = offlineCtx.createGain();
-            ng.gain.setValueAtTime(amp * (isHeavy ? 0.36 : 0.24), t0);
-            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (isHeavy ? 0.23 : 0.17));
+            ng.gain.setValueAtTime(amp * 0.44, t0);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (isHeavy ? 0.19 : 0.13));
             nSrc.connect(bp).connect(ng).connect(out);
             nSrc.start(t0);
-            nSrc.stop(Math.min(windowDurSec, t0 + 0.24));
+            nSrc.stop(Math.min(windowDurSec, t0 + 0.2));
 
             const chest = offlineCtx.createOscillator();
             const cg = offlineCtx.createGain();
             chest.type = 'sine';
-            chest.frequency.setValueAtTime(isHeavy ? 115 : 98, t0);
-            chest.frequency.exponentialRampToValueAtTime(38, t0 + 0.14);
-            cg.gain.setValueAtTime(amp * (isHeavy ? 0.22 : 0.13), t0);
-            cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+            chest.frequency.setValueAtTime(isHeavy ? 140 : 185, t0);
+            chest.frequency.exponentialRampToValueAtTime(52, t0 + 0.1);
+            cg.gain.setValueAtTime(amp * 0.24, t0);
+            cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
             chest.connect(cg).connect(out);
             chest.start(t0);
-            chest.stop(Math.min(windowDurSec, t0 + 0.16));
+            chest.stop(Math.min(windowDurSec, t0 + 0.12));
           } else {
             const isMidAir = ev.action === 'aerial_collision' || ev.action === 'aerial_impact';
             const osc = offlineCtx.createOscillator();

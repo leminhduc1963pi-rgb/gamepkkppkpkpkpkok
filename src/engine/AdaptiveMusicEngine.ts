@@ -198,15 +198,12 @@ export class AdaptiveMusicEngine {
   }
 
   public update(realDt: number) {
-    const dt = Number.isFinite(realDt) ? Math.max(0.001, Math.min(0.2, realDt)) : 0.05;
     const settings = this.mixer.settings;
     if (this.mixer.muted || !settings.dynamicMusic) {
       if (this.mixer.ctx && this.droneGain && this.choirGain) {
         const now = this.mixer.ctx.currentTime;
-        if (Number.isFinite(now)) {
-          this.droneGain.gain.setTargetAtTime(0.0001, now, 0.08);
-          this.choirGain.gain.setTargetAtTime(0.0001, now, 0.08);
-        }
+        this.droneGain.gain.setTargetAtTime(0.0001, now, 0.08);
+        this.choirGain.gain.setTargetAtTime(0.0001, now, 0.08);
       }
       return;
     }
@@ -218,24 +215,19 @@ export class AdaptiveMusicEngine {
     this.ensureContinuousStems(ctx, musicBus);
 
     // Smooth intensity & BPM ramping
-    if (!Number.isFinite(this.intensity)) this.intensity = 0.2;
-    if (!Number.isFinite(this.targetIntensity)) this.targetIntensity = 0.2;
-    if (!Number.isFinite(this.bpm)) this.bpm = 96;
-
-    this.intensity = Math.max(0, Math.min(1, this.intensity + (this.targetIntensity - this.intensity) * Math.min(1, dt * 2.2)));
-    const cfg = MOOD_TABLE[this.mood] || MOOD_TABLE.exploration;
-    this.bpm = Math.max(60, Math.min(200, this.bpm + (cfg.bpm - this.bpm) * Math.min(1, dt * 1.8)));
+    this.intensity += (this.targetIntensity - this.intensity) * Math.min(1, realDt * 2.2);
+    const cfg = MOOD_TABLE[this.mood];
+    this.bpm += (cfg.bpm - this.bpm) * Math.min(1, realDt * 1.8);
 
     // Update continuous Drone & Choir stems smoothly
     const now = ctx.currentTime;
-    if (!Number.isFinite(now)) return;
     const rootHz = midiToHz(cfg.rootMidi - 12);
     const fifthHz = midiToHz(cfg.rootMidi - 5);
     if (this.droneOscA && this.droneOscB && this.droneFilter && this.droneGain) {
       this.droneOscA.frequency.setTargetAtTime(rootHz, now, 0.25);
       this.droneOscB.frequency.setTargetAtTime(fifthHz, now, 0.25);
       this.droneFilter.frequency.setTargetAtTime(180 + this.intensity * 320, now, 0.2);
-      const droneTarget = Math.max(0.0001, cfg.layers.drone * (0.45 + this.intensity * 0.55) * 0.14);
+      const droneTarget = cfg.layers.drone * (0.45 + this.intensity * 0.55) * 0.14;
       this.droneGain.gain.setTargetAtTime(droneTarget, now, 0.25);
     }
 
@@ -243,7 +235,7 @@ export class AdaptiveMusicEngine {
       const choirTarget =
         settings.soundQuality === 'low'
           ? 0.0001
-          : Math.max(0.0001, cfg.layers.choir * Math.max(0.15, this.intensity) * 0.11);
+          : cfg.layers.choir * Math.max(0.15, this.intensity) * 0.11;
       const chordInterval = this.beatStep % 16 < 8 ? 7 : 12;
       this.choirOsc.frequency.setTargetAtTime(midiToHz(cfg.rootMidi + chordInterval), now, 0.25);
       this.choirFilter.frequency.setTargetAtTime(520 + this.intensity * 420, now, 0.25);
@@ -252,9 +244,9 @@ export class AdaptiveMusicEngine {
 
     // Quantized 16th-note / 8th-note Sequencer (8th-note grid = 2 steps per beat)
     const stepSec = 60 / Math.max(60, this.bpm) / 2;
-    this.stepAccum += dt;
+    this.stepAccum += realDt;
     if (this.stepAccum >= stepSec) {
-      this.stepAccum = Math.min(stepSec, this.stepAccum - stepSec);
+      this.stepAccum -= stepSec;
       this.beatStep = (this.beatStep + 1) % 32;
 
       // Apply pending mood change cleanly on bar downbeat (every 8 steps = 4 beats)
@@ -421,39 +413,32 @@ export class AdaptiveMusicEngine {
   }
 
   private playDrumHit(ctx: AudioContext, dest: AudioNode, now: number, startHz: number, dur: number, vol: number) {
-    if (!Number.isFinite(now) || !Number.isFinite(startHz) || !Number.isFinite(dur) || !Number.isFinite(vol)) return;
-    const safeNow = Math.max(ctx.currentTime, now);
-    const safeHz = Math.max(36, Math.min(2000, startHz));
-    const safeDur = Math.max(0.05, Math.min(2.0, dur));
-    const safeVol = Math.max(0.001, Math.min(0.8, vol));
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(safeHz, safeNow);
-    osc.frequency.exponentialRampToValueAtTime(34, safeNow + safeDur);
-    gain.gain.setValueAtTime(0.001, safeNow);
-    gain.gain.linearRampToValueAtTime(safeVol, safeNow + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0005, safeNow + safeDur);
+    osc.frequency.setValueAtTime(startHz, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + dur);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
     osc.connect(gain).connect(dest);
-    osc.start(safeNow);
-    osc.stop(safeNow + safeDur + 0.03);
+    osc.start(now);
+    osc.stop(now + dur + 0.03);
   }
 
   private playPercTick(ctx: AudioContext, dest: AudioNode, now: number, vol: number) {
-    if (!this.mixer.noiseWhite || !Number.isFinite(now) || !Number.isFinite(vol)) return;
-    const safeNow = Math.max(ctx.currentTime, now);
-    const safeVol = Math.max(0.001, Math.min(0.6, vol));
+    if (!this.mixer.noiseWhite) return;
     const src = ctx.createBufferSource();
     src.buffer = this.mixer.noiseWhite;
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.setValueAtTime(4200, safeNow);
+    hp.frequency.setValueAtTime(4200, now);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(safeVol, safeNow);
-    g.gain.exponentialRampToValueAtTime(0.0005, safeNow + 0.055);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
     src.connect(hp).connect(g).connect(dest);
-    src.start(safeNow);
-    src.stop(safeNow + 0.065);
+    src.start(now);
+    src.stop(now + 0.065);
   }
 
   private playWarmNote(
@@ -466,27 +451,19 @@ export class AdaptiveMusicEngine {
     type: OscillatorType,
     cutoff: number,
   ) {
-    if (!Number.isFinite(now) || !Number.isFinite(hz) || !Number.isFinite(dur) || !Number.isFinite(vol) || !Number.isFinite(cutoff)) {
-      return;
-    }
-    const safeNow = Math.max(ctx.currentTime, now);
-    const safeHz = Math.max(24, Math.min(12000, hz));
-    const safeDur = Math.max(0.06, Math.min(4.0, dur));
-    const safeVol = Math.max(0.001, Math.min(0.7, vol));
-    const safeCut = Math.max(80, Math.min(18000, cutoff));
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(safeHz, safeNow);
+    osc.frequency.setValueAtTime(hz, now);
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(safeCut, safeNow);
-    gain.gain.setValueAtTime(0.0005, safeNow);
-    gain.gain.linearRampToValueAtTime(safeVol, safeNow + Math.min(0.045, safeDur * 0.4));
-    gain.gain.exponentialRampToValueAtTime(0.0005, safeNow + safeDur);
+    filter.frequency.setValueAtTime(cutoff, now);
+    gain.gain.setValueAtTime(0.0005, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.045);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
     osc.connect(filter).connect(gain).connect(dest);
-    osc.start(safeNow);
-    osc.stop(safeNow + safeDur + 0.03);
+    osc.start(now);
+    osc.stop(now + dur + 0.03);
   }
 
   public dispose() {

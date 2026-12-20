@@ -528,25 +528,17 @@ export class SkillAudioEngine {
     type: OscillatorType,
     peak: number,
   ) {
-    if (!Number.isFinite(when) || !Number.isFinite(fStart) || !Number.isFinite(fEnd) || !Number.isFinite(dur) || !Number.isFinite(peak)) {
-      return;
-    }
-    const safeStart = Math.max(ctx.currentTime, when);
-    const safeDur = Math.max(0.035, Math.min(4.0, dur));
-    const safeF0 = Math.max(24, Math.min(18000, fStart));
-    const safeF1 = Math.max(24, Math.min(18000, fEnd));
-    const safePeak = Math.max(0.001, Math.min(0.85, peak));
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(safeF0, safeStart);
-    osc.frequency.exponentialRampToValueAtTime(safeF1, safeStart + safeDur);
-    g.gain.setValueAtTime(0.0008, safeStart);
-    g.gain.linearRampToValueAtTime(safePeak, safeStart + Math.min(0.022, safeDur * 0.25));
-    g.gain.exponentialRampToValueAtTime(0.0005, safeStart + safeDur);
+    osc.frequency.setValueAtTime(Math.max(24, fStart), when);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), when + Math.max(0.03, dur));
+    g.gain.setValueAtTime(0.0008, when);
+    g.gain.linearRampToValueAtTime(Math.max(0.001, peak), when + Math.min(0.022, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0005, when + Math.max(0.04, dur));
     osc.connect(g).connect(dest);
-    osc.start(safeStart);
-    osc.stop(safeStart + safeDur + 0.04);
+    osc.start(when);
+    osc.stop(when + dur + 0.04);
   }
 
   private noise(
@@ -561,26 +553,18 @@ export class SkillAudioEngine {
   ) {
     const buf = this.mixer.noisePink || this.mixer.noiseWhite;
     if (!buf) return;
-    if (!Number.isFinite(when) || !Number.isFinite(fStart) || !Number.isFinite(fEnd) || !Number.isFinite(dur) || !Number.isFinite(peak)) {
-      return;
-    }
-    const safeStart = Math.max(ctx.currentTime, when);
-    const safeDur = Math.max(0.035, Math.min(4.0, dur));
-    const safeF0 = Math.max(40, Math.min(18000, fStart));
-    const safeF1 = Math.max(40, Math.min(18000, fEnd));
-    const safePeak = Math.max(0.001, Math.min(0.85, peak));
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const f = ctx.createBiquadFilter();
     f.type = filterType;
-    f.frequency.setValueAtTime(safeF0, safeStart);
-    f.frequency.exponentialRampToValueAtTime(safeF1, safeStart + safeDur);
+    f.frequency.setValueAtTime(Math.max(40, fStart), when);
+    f.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), when + Math.max(0.03, dur));
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0008, safeStart);
-    g.gain.linearRampToValueAtTime(safePeak, safeStart + Math.min(0.02, safeDur * 0.22));
-    g.gain.exponentialRampToValueAtTime(0.0005, safeStart + safeDur);
+    g.gain.setValueAtTime(0.0008, when);
+    g.gain.linearRampToValueAtTime(Math.max(0.001, peak), when + Math.min(0.02, dur * 0.22));
+    g.gain.exponentialRampToValueAtTime(0.0005, when + Math.max(0.04, dur));
     src.connect(f).connect(g).connect(dest);
-    src.start(safeStart);
-    src.stop(safeStart + safeDur + 0.04);
+    src.start(when);
+    src.stop(when + dur + 0.04);
   }
 }

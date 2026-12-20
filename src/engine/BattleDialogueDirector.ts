@@ -1070,11 +1070,10 @@ export class BattleDialogueDirector {
     airEq.frequency.value = 9200;
     airEq.gain.value = 1.1;
 
-    const safeDist = Number.isFinite(distanceToCam) ? Math.max(0, distanceToCam) : 25;
     const distAtten =
       role === 'boss' || role === 'player'
         ? 1.0
-        : Math.max(0.32, 1 - Math.min(1, safeDist / 115) * 0.68);
+        : Math.max(0.32, 1 - Math.min(1, distanceToCam / 115) * 0.68);
     const g = ctx.createGain();
     g.gain.value = distAtten * (role === 'boss' ? 0.84 : 0.75);
 
@@ -1096,8 +1095,7 @@ export class BattleDialogueDirector {
 
     // Duck crowd/music briefly for urgent Boss lines
     if (role === 'boss') {
-      const durSafe = Number.isFinite(buf.duration) ? buf.duration : 1.4;
-      this.director.mixer.triggerDucking(0.32, Math.min(2.6, durSafe + 0.3));
+      this.director.mixer.triggerDucking(0.32, Math.min(2.6, buf.duration + 0.3));
     }
 
     this.activePriority = priority;

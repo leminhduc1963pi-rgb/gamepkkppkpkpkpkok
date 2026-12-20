@@ -118,20 +118,14 @@ export class AudioAssetBank {
         this.byId.clear();
         this.byCategory.clear();
         this.bySubCategory.clear();
-        // Filter out crude clicky/clanky/wooden/dry-swish samples ("cạch cạch / tiếng gậy vụt nhau") across automatic pools
-        const WEAPON_BLOCK_RE = /metalclick|metallatch|belthandle|impactwood|impactmining|impactsoft|chop|cloth|unsheathe|knifeslice|swing/i;
-        const COMBAT_BLOCK_RE = /bow|swish/i;
-        const FOOTSTEP_BLOCK_RE = /wood|concrete|stone|gravel/i;
+        // Filter out crude clicky/clanky samples ("cạch cạch") from automatic combat/weapon pools
+        const CLANK_BLOCK_RE = /metalclick|metallatch|belthandle|impactwood|impactmining|chop|cloth/i;
         for (const asset of data.assets) {
           this.byId.set(asset.id, asset);
-          const idUrl = `${asset.id} ${asset.oggUrl}`;
-          if ((asset.category === 'WEAPONS' || asset.category === 'IMPACTS') && WEAPON_BLOCK_RE.test(idUrl)) {
-            continue;
-          }
-          if (asset.category === 'COMBAT' && COMBAT_BLOCK_RE.test(idUrl)) {
-            continue;
-          }
-          if (asset.category === 'FOOTSTEPS' && FOOTSTEP_BLOCK_RE.test(idUrl)) {
+          if (
+            (asset.category === 'WEAPONS' || asset.category === 'IMPACTS') &&
+            CLANK_BLOCK_RE.test(`${asset.id} ${asset.oggUrl}`)
+          ) {
             continue;
           }
           const catList = this.byCategory.get(asset.category) || [];
@@ -195,15 +189,6 @@ export class AudioAssetBank {
       .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((arr) => ctx.decodeAudioData(arr))
       .then((decoded) => {
-        if (!decoded || decoded.numberOfChannels < 1 || !Number.isFinite(decoded.duration) || decoded.duration <= 0.005) {
-          throw new Error('Invalid decoded AudioBuffer');
-        }
-        for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
-          const data = decoded.getChannelData(ch);
-          for (let s = 0; s < data.length; s++) {
-            if (!Number.isFinite(data[s])) data[s] = 0;
-          }
-        }
         // Lightweight LRU cap at ~220 decoded AudioBuffers so combat hits, kicks, basses & bosses stay hot
         if (this.bufferCache.size >= 220) {
           const oldestKey = this.bufferCache.keys().next().value;
@@ -363,15 +348,11 @@ export class AudioAssetBank {
     src.buffer = buf;
     src.loop = Boolean(opts?.loop);
 
-    const pitchMin = Number.isFinite(opts?.pitchMin) ? opts!.pitchMin! : 1.0;
-    const pitchMax = Number.isFinite(opts?.pitchMax) ? opts!.pitchMax! : 1.0;
+    const pitchMin = opts?.pitchMin ?? 1.0;
+    const pitchMax = opts?.pitchMax ?? 1.0;
     const jitterRate = pitchMin === pitchMax ? pitchMin : pitchMin + Math.random() * (pitchMax - pitchMin);
-    const rawRate = (Number.isFinite(opts?.rate) ? opts!.rate! : 1.0) * jitterRate;
-    const effectiveRate = Number.isFinite(rawRate) ? Math.max(0.25, Math.min(3.0, rawRate)) : 1.0;
-    const rawGain = Number.isFinite(opts?.gain) ? opts!.gain! : 0.52;
-    const effectiveGain = Math.max(0.001, Math.min(0.85, rawGain));
-    const now = ctx.currentTime;
-    if (!Number.isFinite(now)) return false;
+    const effectiveRate = (opts?.rate ?? 1.0) * jitterRate;
+    const effectiveGain = Math.max(0.001, Math.min(0.82, opts?.gain ?? 0.52));
 
     // Mirror exact real sample trigger into OfflineAudioContext recorder during offline video export
     if (this.offlineClockFn && this.offlineRecordedSamples.length < 60000) {
@@ -384,44 +365,30 @@ export class AudioAssetBank {
           assetId: id,
           gain: effectiveGain,
           rate: effectiveRate,
-          ...(opts?.filterCutoffHz && Number.isFinite(opts.filterCutoffHz)
-            ? { filterCutoffHz: Math.max(60, Math.min(18000, opts.filterCutoffHz)), filterType: opts.filterType ?? 'lowpass' }
-            : {}),
+          ...(opts?.filterCutoffHz ? { filterCutoffHz: opts.filterCutoffHz, filterType: opts.filterType ?? 'lowpass' } : {}),
           groupKey: opts?.groupKey,
         });
       }
     }
 
-    src.playbackRate.setValueAtTime(effectiveRate, now);
+    src.playbackRate.setValueAtTime(effectiveRate, ctx.currentTime);
 
     const g = ctx.createGain();
-    g.gain.setValueAtTime(effectiveGain, now);
+    g.gain.setValueAtTime(effectiveGain, ctx.currentTime);
 
-    if (opts?.filterCutoffHz && Number.isFinite(opts.filterCutoffHz) && typeof ctx.createBiquadFilter === 'function') {
+    if (opts?.filterCutoffHz && typeof ctx.createBiquadFilter === 'function') {
       const f = ctx.createBiquadFilter();
       f.type = opts.filterType ?? 'lowpass';
-      f.frequency.setValueAtTime(Math.max(60, Math.min(18000, opts.filterCutoffHz)), now);
+      f.frequency.setValueAtTime(Math.max(60, Math.min(18000, opts.filterCutoffHz)), ctx.currentTime);
       src.connect(f).connect(g).connect(dest);
     } else {
       src.connect(g).connect(dest);
     }
 
     this.groupVoices.set(groupKey, curPoly + 1);
-    let released = false;
-    const releaseGroup = () => {
-      if (released) return;
-      released = true;
+    src.onended = () => {
       const prev = this.groupVoices.get(groupKey) || 1;
       this.groupVoices.set(groupKey, Math.max(0, prev - 1));
-    };
-    const failsafeMs = !src.loop && typeof window !== 'undefined'
-      ? Math.min(15000, Math.ceil((buf.duration / effectiveRate) * 1000) + 320)
-      : 0;
-    const failsafeTimer = failsafeMs > 0 ? window.setTimeout(releaseGroup, failsafeMs) : 0;
-
-    src.onended = () => {
-      if (failsafeTimer) window.clearTimeout(failsafeTimer);
-      releaseGroup();
       try {
         src.disconnect();
         g.disconnect();
@@ -430,11 +397,11 @@ export class AudioAssetBank {
     };
 
     try {
-      src.start(now);
+      src.start(ctx.currentTime);
       return true;
     } catch {
-      if (failsafeTimer) window.clearTimeout(failsafeTimer);
-      releaseGroup();
+      const prev = this.groupVoices.get(groupKey) || 1;
+      this.groupVoices.set(groupKey, Math.max(0, prev - 1));
       return false;
     }
   }

@@ -264,7 +264,7 @@ export class AudioDirector {
   // MAIN FRAME UPDATE: Listener, State Machine, Footsteps, Music, Environment
   // =========================================================================
   public update(snap: DirectorFrameSnapshot) {
-    const dt = Number.isFinite(snap.realDt) ? Math.max(0.001, Math.min(0.1, snap.realDt)) : 0.016;
+    const dt = Math.max(0.001, Math.min(0.1, snap.realDt));
 
     if (this.recentCombatTimer > 0) this.recentCombatTimer = Math.max(0, this.recentCombatTimer - dt);
     if (this.bossPhaseTransitionTimer > 0) this.bossPhaseTransitionTimer = Math.max(0, this.bossPhaseTransitionTimer - dt);
@@ -509,19 +509,18 @@ export class AudioDirector {
     const pitch = pitchJitter * dopplerScale;
     const baseHz = spec.pitchBase * pitch;
 
-    // 0. Specialized High-Realism Impact, Collision & Rush Events (Sample-layered AAA weight, zero bow/stick swish)
+    // 0. Specialized High-Realism Impact, Collision & Rush Events (Sample-layered AAA weight)
     if (event === 'punch_flesh' || event === 'kick_flesh') {
       const isKick = event === 'kick_flesh';
-      // Layer 1: Real heavy impact recording (IMPACTS instead of bow/swish pool)
-      this.mixer.assetBank.playCategorySample(ctx, input, 'IMPACTS', undefined, {
-        gain: (isKick ? 0.8 : 0.68) * forceScale,
-        pitchMin: isKick ? 0.74 : 0.84,
-        pitchMax: isKick ? 0.96 : 1.04,
-        filterCutoffHz: 2400,
+      // Layer 1: Real CC0 punch/heavy impact recording
+      this.mixer.assetBank.playCategorySample(ctx, input, 'COMBAT', undefined, {
+        gain: (isKick ? 0.85 : 0.72) * forceScale,
+        pitchMin: isKick ? 0.78 : 0.88,
+        pitchMax: isKick ? 1.02 : 1.14,
         groupKey: isKick ? 'hit_kick_smp' : 'hit_punch_smp',
-        maxGroupPolyphony: 5,
+        maxGroupPolyphony: 6,
       });
-      // Layer 2: Chest-thump sub-kick layer
+      // Layer 2: Chest-thump sub-kick layer (not hollow stick!)
       this.mixer.assetBank.playCategorySample(ctx, input, 'KICK', isKick ? 'hard_techno' : 'punchy_club', {
         gain: (isKick ? 0.56 : 0.42) * forceScale,
         pitchMin: 0.76,
@@ -530,31 +529,31 @@ export class AudioDirector {
         groupKey: 'hit_sub_kick',
         maxGroupPolyphony: 4,
       });
-      // Layer 3: Visceral sub sweep + warm chest crunch
+      // Layer 3: Visceral sub sweep + crisp crack transient
       this.spawnToneSweep(ctx, input, now, isKick ? 115 : 138, isKick ? 30 : 38, isKick ? 0.24 : 0.18, 'sine', (isKick ? 0.34 : 0.26) * forceScale);
-      this.spawnFilteredNoise(ctx, input, now, isKick ? 0.18 : 0.14, 'bandpass', isKick ? 580 : 820, 140, 0.22 * forceScale);
+      this.spawnFilteredNoise(ctx, input, now, 0.08, 'highpass', 1800, 750, 0.14 * forceScale);
+      this.spawnFilteredNoise(ctx, input, now, isKick ? 0.18 : 0.13, 'bandpass', isKick ? 620 : 880, 140, 0.22 * forceScale);
       return;
     }
     if (event === 'sword_slash_hit') {
-      // Real heavy steel/armor impact + crisp blade air shear (no wooden unsheathe/swing sticks)
-      this.mixer.assetBank.playCategorySample(ctx, input, 'IMPACTS', undefined, {
-        gain: 0.68 * forceScale,
+      // Real CC0 sword/blade slice + metal impact + sharp steel shimmer
+      this.mixer.assetBank.playCategorySample(ctx, input, 'WEAPONS', undefined, {
+        gain: 0.76 * forceScale,
         pitchMin: 0.88,
         pitchMax: 1.14,
+        groupKey: 'hit_sword_smp',
+        maxGroupPolyphony: 6,
+      });
+      this.mixer.assetBank.playCategorySample(ctx, input, 'IMPACTS', undefined, {
+        gain: 0.52 * forceScale,
+        pitchMin: 0.9,
+        pitchMax: 1.18,
         groupKey: 'hit_blade_imp',
         maxGroupPolyphony: 5,
       });
-      this.mixer.assetBank.playCategorySample(ctx, input, 'KICK', 'punchy_club', {
-        gain: 0.4 * forceScale,
-        pitchMin: 0.78,
-        pitchMax: 0.96,
-        filterCutoffHz: 520,
-        groupKey: 'hit_blade_sub',
-        maxGroupPolyphony: 4,
-      });
-      this.spawnFilteredNoise(ctx, input, now, 0.17, 'bandpass', 1800 * pitch, 420, 0.2 * forceScale);
-      this.spawnToneSweep(ctx, input, now, 138 * pitch, 36, 0.21, 'sine', 0.24 * forceScale);
-      this.spawnMetallicShimmer(ctx, input, now, spec.metalRingHz * pitch * 1.1, 0.28, 0.14 * forceScale);
+      this.spawnFilteredNoise(ctx, input, now, 0.16, 'bandpass', 2800 * pitch, 520, 0.22 * forceScale);
+      this.spawnToneSweep(ctx, input, now, 155 * pitch, 38, 0.2, 'sawtooth', 0.22 * forceScale);
+      this.spawnMetallicShimmer(ctx, input, now, spec.metalRingHz * pitch * 1.15, 0.3, 0.15 * forceScale);
       return;
     }
     if (event === 'midair_collision') {
@@ -669,19 +668,18 @@ export class AudioDirector {
       const mat: TargetImpactMaterial = opts?.material || (event === 'armor_hit' ? 'armor' : 'flesh');
       const isCrit = event === 'critical_hit';
 
-      // Layer A: Real heavy explosion / steel impact audio (no bow/swish stick samples)
+      // Layer A: Real CC0 punch/impact/weapon audio
       this.mixer.assetBank.playCategorySample(
         ctx,
         input,
-        isCrit ? 'EXPLOSIONS' : 'IMPACTS',
+        isCrit ? 'EXPLOSIONS' : mat === 'armor' || mat === 'shield' ? 'IMPACTS' : 'COMBAT',
         undefined,
         {
-          gain: (isCrit ? 0.78 : 0.66) * Math.min(1.35, spec.weight) * forceScale,
-          pitchMin: isCrit ? 0.85 : 0.84,
-          pitchMax: isCrit ? 1.12 : 1.08,
-          filterCutoffHz: mat === 'armor' || mat === 'shield' ? 9500 : 3200,
+          gain: (isCrit ? 0.78 : 0.7) * Math.min(1.35, spec.weight) * forceScale,
+          pitchMin: isCrit ? 0.85 : 0.88,
+          pitchMax: isCrit ? 1.12 : 1.14,
           groupKey: isCrit ? 'hit_crit_smp' : `hit_${mat}_smp`,
-          maxGroupPolyphony: 5,
+          maxGroupPolyphony: 6,
         },
       );
       // Layer B: Tight sub-kick chest impact for cinematic punch
@@ -718,33 +716,33 @@ export class AudioDirector {
     // 5. All Swing Events (light_attack, heavy_attack, fast_swing, powerful_swing, air_slash, ground_slash, weapon_spin)
     const heavy = event === 'heavy_attack' || event === 'powerful_swing' || event === 'ground_slash';
     const spin = event === 'weapon_spin';
-    const swingDur = spin ? 0.36 : heavy ? 0.28 : 0.19;
+    const swingDur = spin ? 0.34 : heavy ? 0.26 : 0.15;
 
     if (family === 'bow') {
-      // Resonant deep bowstring thrum + silky air arrow glide
-      this.spawnToneSweep(ctx, input, now, 280 * pitch, 110, 0.16, 'sine', 0.1);
-      this.spawnFilteredNoise(ctx, input, now, 0.16, 'bandpass', 1650, 640, 0.1);
+      // Resonant string release + rapid air arrow zip
+      this.spawnToneSweep(ctx, input, now, 460 * pitch, 175, 0.14, 'sine', 0.13);
+      this.spawnFilteredNoise(ctx, input, now, 0.15, 'highpass', 2400, 1100, 0.12);
     } else if (family === 'rifle') {
       // Sharp gunpowder transient + low pressure blast
-      this.spawnToneSweep(ctx, input, now, 220 * pitch, 42, 0.18, 'sawtooth', 0.18);
-      this.spawnFilteredNoise(ctx, input, now, 0.18, 'bandpass', 2200, 380, 0.17);
+      this.spawnToneSweep(ctx, input, now, 260 * pitch, 44, 0.16, 'sawtooth', 0.2);
+      this.spawnFilteredNoise(ctx, input, now, 0.18, 'bandpass', 2600, 420, 0.19);
     } else {
-      // Silky aerodynamic wind sweep + gentle warm sub body (NO thin stick-whipping chirps!)
-      const startCut = Math.max(360, Math.min(1350, spec.whooshCutHz * (heavy ? 0.65 : 0.82) * pitch));
-      const endCut = Math.max(160, startCut * (event === 'air_slash' ? 1.35 : 0.36));
-      this.spawnFilteredNoise(ctx, input, now, swingDur, 'bandpass', startCut, endCut, heavy ? 0.15 : 0.1);
+      // Clean aerodynamic air whoosh + warm sine swing body + subtle blade edge shimmer (no stick knock)
+      const startCut = spec.whooshCutHz * (heavy ? 0.78 : 1.18) * pitch;
+      const endCut = startCut * (event === 'air_slash' ? 1.45 : 0.35);
+      this.spawnFilteredNoise(ctx, input, now, swingDur, 'bandpass', startCut, endCut, heavy ? 0.18 : 0.14);
       this.spawnToneSweep(
         ctx,
         input,
         now,
-        heavy ? 118 : 104,
-        38,
-        swingDur * 0.85,
-        'sine',
-        (heavy ? 0.11 : 0.065) * Math.min(1.25, spec.weight),
+        baseHz * (heavy ? 0.85 : 1.15),
+        Math.max(42, baseHz * 0.32),
+        swingDur * 0.9,
+        heavy ? 'sawtooth' : 'sine',
+        0.11 * Math.min(1.3, spec.weight),
       );
       if (lod === 'near' && (spec.hasEnergy || heavy || spin)) {
-        this.spawnMetallicShimmer(ctx, input, now, spec.metalRingHz * pitch, swingDur * 0.78, 0.055);
+        this.spawnMetallicShimmer(ctx, input, now, spec.metalRingHz * pitch, swingDur * 0.8, 0.065);
       }
       if (event === 'ground_slash') {
         this.spawnToneSweep(ctx, input, now + 0.04, 108, 34, 0.24, 'sine', 0.18);
@@ -756,36 +754,38 @@ export class AudioDirector {
   // PART 4: ULTRA MOVEMENT & FLIGHT AUDIO (28+ Actions + Surface Footsteps)
   // =========================================================================
   public playFootstep(surface: SurfaceMaterial, speed: number, worldPos?: { x: number; y: number; z: number }) {
-    if (!this.mixer.canTrigger('footstep', 240)) return;
-    const route = this.mixer.allocateRoute('movement', 0.15, {
+    if (!this.mixer.canTrigger('footstep', 185)) return;
+    const route = this.mixer.allocateRoute('movement', 0.16, {
       worldPos,
       priority: 3,
-      maxDistance: 36,
-      reverbSend: 0.08,
+      reverbSend: 0.12,
     });
     if (!route) return;
     const { ctx, now, input } = route;
-    const vScale = Math.min(1.1, 0.4 + speed / 30);
+    const vScale = Math.min(1.25, 0.45 + speed / 26);
     const jitter = 0.92 + Math.random() * 0.16;
 
-    // Only play soft grass/leaves/snow/carpet samples (wood/concrete/stone blocked in AudioAssetBank)
     const sampled = this.mixer.assetBank.playCategorySample(ctx, input, 'FOOTSTEPS', undefined, {
-      gain: Math.min(0.42, 0.22 * vScale),
-      pitchMin: 0.86,
-      pitchMax: 1.04,
-      filterCutoffHz: 1100,
+      gain: Math.min(0.65, 0.34 * vScale),
+      pitchMin: 0.9,
+      pitchMax: 1.12,
       groupKey: `foot_${surface}`,
-      maxGroupPolyphony: 3,
+      maxGroupPolyphony: 4,
     });
     if (sampled) return;
 
     if (surface === 'water') {
-      this.spawnFilteredNoise(ctx, input, now, 0.13, 'bandpass', 1100 * jitter, 380, 0.08 * vScale);
-      this.spawnToneSweep(ctx, input, now, 220 * jitter, 96, 0.08, 'sine', 0.04 * vScale);
+      this.spawnFilteredNoise(ctx, input, now, 0.14, 'bandpass', 1400 * jitter, 420, 0.1 * vScale);
+      this.spawnToneSweep(ctx, input, now, 280 * jitter, 120, 0.09, 'sine', 0.05 * vScale);
+    } else if (surface === 'stone' || surface === 'metal') {
+      // Soft muffled boot thump + quiet grit brush (never rapid dry triangle tapping)
+      this.spawnToneSweep(ctx, input, now, (surface === 'metal' ? 112 : 84) * jitter, 32, 0.075, 'sine', 0.065 * vScale);
+      this.spawnFilteredNoise(ctx, input, now, 0.06, 'bandpass', 680, 260, 0.038 * vScale);
+    } else if (surface === 'snow' || surface === 'sand') {
+      this.spawnFilteredNoise(ctx, input, now, 0.1, 'bandpass', 1600 * jitter, 720, 0.065 * vScale);
     } else {
-      // Soft muffled boot weight + warm grass brush (zero dry stick/tap clicking)
-      this.spawnToneSweep(ctx, input, now, 76 * jitter, 30, 0.075, 'sine', 0.05 * vScale);
-      this.spawnFilteredNoise(ctx, input, now, 0.065, 'lowpass', 440, 180, 0.03 * vScale);
+      this.spawnFilteredNoise(ctx, input, now, 0.08, 'bandpass', 780 * jitter, 310, 0.06 * vScale);
+      this.spawnToneSweep(ctx, input, now, 86 * jitter, 36, 0.06, 'sine', 0.045 * vScale);
     }
   }
 
@@ -1133,9 +1133,9 @@ export class AudioDirector {
         this.spawnMetallicShimmer(ctx, input, now, 2100, 0.24, 0.11);
         this.spawnFilteredNoise(ctx, input, now, 0.2, 'highpass', 2800, 1200, 0.13);
       } else if (creatureKind === 'goblin' || creatureKind === 'skeleton') {
-        // Low bone/blade air swipe + muffled growl (zero stick clatter)
-        this.spawnFilteredNoise(ctx, input, now, 0.16, 'bandpass', 920, 320, 0.1);
-        this.spawnToneSweep(ctx, input, now, 130, 48, 0.16, 'sine', 0.1);
+        // Crisp clatter / rapid metallic swipe
+        this.spawnMetallicShimmer(ctx, input, now, 1680, 0.14, 0.09);
+        this.spawnToneSweep(ctx, input, now, 260, 95, 0.14, 'triangle', 0.12);
       } else {
         this.spawnToneSweep(ctx, input, now, pitchBase * 1.6, 46, 0.22, 'sawtooth', 0.15 * scaleWeight);
         this.spawnFilteredNoise(ctx, input, now, 0.18, 'lowpass', 850, 140, 0.12);
@@ -1148,23 +1148,24 @@ export class AudioDirector {
       this.recordOfflineEvent({
         domain: 'legion',
         action: 'clash',
-        intensity: 0.34,
+        intensity: 0.38,
         worldPos,
       });
     }
-    const route = this.mixer.allocateRoute('weapons', 0.42, {
+    const route = this.mixer.allocateRoute('weapons', 0.26, {
       worldPos,
       priority: 2,
-      maxDistance: 54,
-      reverbSend: 0.28,
+      maxDistance: 58,
+      reverbSend: 0.22,
       throttleKey: 'legion_clash',
-      throttleMs: 2200,
+      throttleMs: 440,
     });
     if (!route) return;
     const { ctx, now, input } = route;
-    // Rare warm distant war-drum swell (zero dry stick clacking)
-    this.spawnToneSweep(ctx, input, now, 62, 28, 0.38, 'sine', 0.055);
-    this.spawnFilteredNoise(ctx, input, now, 0.32, 'lowpass', 380, 120, 0.038);
+    // Warm distant war drum & muffled blade wind — NO repetitive dry stick clacking
+    this.spawnToneSweep(ctx, input, now, 78, 32, 0.18, 'sine', 0.055);
+    this.spawnFilteredNoise(ctx, input, now, 0.18, 'bandpass', 960, 320, 0.048);
+    this.spawnMetallicShimmer(ctx, input, now + 0.02, 1380 + Math.random() * 440, 0.16, 0.028);
   }
 
   public playUiSfx(kind: UiAudioKind) {
@@ -1487,25 +1488,17 @@ export class AudioDirector {
     type: OscillatorType,
     peakGain: number,
   ) {
-    if (!Number.isFinite(now) || !Number.isFinite(fStart) || !Number.isFinite(fEnd) || !Number.isFinite(dur) || !Number.isFinite(peakGain)) {
-      return;
-    }
-    const safeNow = Math.max(ctx.currentTime, now);
-    const safeDur = Math.max(0.035, Math.min(4.0, dur));
-    const safeF0 = Math.max(24, Math.min(18000, fStart));
-    const safeF1 = Math.max(24, Math.min(18000, fEnd));
-    const safePeak = Math.max(0.001, Math.min(0.85, peakGain));
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(safeF0, safeNow);
-    osc.frequency.exponentialRampToValueAtTime(safeF1, safeNow + safeDur);
-    g.gain.setValueAtTime(0.0008, safeNow);
-    g.gain.linearRampToValueAtTime(safePeak, safeNow + Math.min(0.025, safeDur * 0.25));
-    g.gain.exponentialRampToValueAtTime(0.0005, safeNow + safeDur);
+    osc.frequency.setValueAtTime(Math.max(24, fStart), now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), now + Math.max(0.03, dur));
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(Math.max(0.001, peakGain), now + Math.min(0.025, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0005, now + Math.max(0.04, dur));
     osc.connect(g).connect(dest);
-    osc.start(safeNow);
-    osc.stop(safeNow + safeDur + 0.03);
+    osc.start(now);
+    osc.stop(now + dur + 0.03);
   }
 
   private spawnMetallicShimmer(
@@ -1516,25 +1509,18 @@ export class AudioDirector {
     dur: number,
     peakGain: number,
   ) {
-    if (!Number.isFinite(now) || !Number.isFinite(hz) || !Number.isFinite(dur) || !Number.isFinite(peakGain)) {
-      return;
-    }
-    const safeNow = Math.max(ctx.currentTime, now);
-    const safeDur = Math.max(0.035, Math.min(4.0, dur));
-    const safeHz0 = Math.max(120, Math.min(2600, hz));
-    const safeHz1 = Math.max(100, Math.min(2800, safeHz0 * 1.1));
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
     const safePeak = Math.max(0.001, Math.min(0.09, peakGain * 0.45));
-    osc.frequency.setValueAtTime(safeHz0, safeNow);
-    osc.frequency.exponentialRampToValueAtTime(safeHz1, safeNow + safeDur);
-    g.gain.setValueAtTime(0.0008, safeNow);
-    g.gain.linearRampToValueAtTime(safePeak, safeNow + Math.min(0.015, safeDur * 0.2));
-    g.gain.exponentialRampToValueAtTime(0.0004, safeNow + safeDur);
+    osc.frequency.setValueAtTime(Math.max(120, Math.min(2600, hz)), now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(100, Math.min(2800, hz * 1.1)), now + dur);
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(safePeak, now + Math.min(0.015, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0004, now + dur);
     osc.connect(g).connect(dest);
-    osc.start(safeNow);
-    osc.stop(safeNow + safeDur + 0.03);
+    osc.start(now);
+    osc.stop(now + dur + 0.03);
   }
 
   private spawnFilteredNoise(
@@ -1549,27 +1535,19 @@ export class AudioDirector {
   ) {
     const buf = this.mixer.noisePink || this.mixer.noiseWhite;
     if (!buf) return;
-    if (!Number.isFinite(now) || !Number.isFinite(dur) || !Number.isFinite(freqStart) || !Number.isFinite(freqEnd) || !Number.isFinite(peakGain)) {
-      return;
-    }
-    const safeNow = Math.max(ctx.currentTime, now);
-    const safeDur = Math.max(0.035, Math.min(4.0, dur));
-    const safeF0 = Math.max(40, Math.min(18000, freqStart));
-    const safeF1 = Math.max(40, Math.min(18000, freqEnd));
-    const safePeak = Math.max(0.001, Math.min(0.85, peakGain));
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const f = ctx.createBiquadFilter();
     f.type = filterType;
-    f.frequency.setValueAtTime(safeF0, safeNow);
-    f.frequency.exponentialRampToValueAtTime(safeF1, safeNow + safeDur);
+    f.frequency.setValueAtTime(Math.max(40, freqStart), now);
+    f.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0008, safeNow);
-    g.gain.linearRampToValueAtTime(safePeak, safeNow + Math.min(0.02, safeDur * 0.2));
-    g.gain.exponentialRampToValueAtTime(0.0005, safeNow + safeDur);
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(Math.max(0.001, peakGain), now + Math.min(0.02, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
     src.connect(f).connect(g).connect(dest);
-    src.start(safeNow);
-    src.stop(safeNow + safeDur + 0.03);
+    src.start(now);
+    src.stop(now + dur + 0.03);
   }
 
   public dispose() {

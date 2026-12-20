@@ -632,11 +632,6 @@ export class GameEngine {
       onShake: (intensity, duration) => this.triggerShake(intensity, duration),
       onPlaySfx: (kind, worldPos) => this.dispatchSfx(kind, worldPos),
       onWeaponAudio: (caster, event, worldPos, opts) => {
-        const isSwingOnly = event === 'light_attack' || event === 'fast_swing';
-        if (isSwingOnly && !caster.isPlayer && caster.id !== this.focusedFighterId) {
-          const distSq = this.camera.position.distanceToSquared(worldPos);
-          if (!Number.isFinite(distSq) || distSq > 22 * 22) return;
-        }
         const family = resolveWeaponFamily(caster.charDef.weapon, caster.charDef.charClass);
         this.audio.director.playWeaponEvent(event, family, {
           worldPos,
@@ -644,7 +639,6 @@ export class GameEngine {
           comboStep: opts?.comboStep,
           swingSpeed: opts?.swingSpeed,
           material: opts?.material,
-          ...(isSwingOnly && !caster.isPlayer ? { impactForce: 0.65, throttleMs: 140 } : {}),
         });
         if (caster.isPlayer && (event === 'heavy_attack' || event === 'ultimate_attack' || event === 'ground_slash')) {
           this.voice.playEffortGrunt(
