@@ -1,0 +1,7802 @@
+[
+  {
+    "id": "CONV_0001",
+    "group": "chase_banter",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Ê con chó, đợi tao với!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "hoang_loan",
+        "text": "Địt mẹ, chạy nhanh lên! Chúng nó tới rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đánh đi! Sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0002",
+    "group": "boss_chaos",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đù, đông thế này!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Giữ chân con Boss! Tao vòng ra sau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "hoang_loan",
+        "text": "Fuck! Nó chuẩn bị tung tuyệt kỹ!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0003",
+    "group": "kill_steal_fight",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "tranh_cong",
+        "text": "Địt mẹ, tao đánh gần chết rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chậm tay thì mất thôi cưng ơi, cảm ơn mạng nha!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "hai_huoc",
+        "text": "Hai đứa bớt cãi đi con Boss sắp đập cả đôi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0004",
+    "group": "boss_spawn_shock",
+    "triggerEvent": "BOSS_SPAWN",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Địt, con gì to bằng quả núi thế?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tập trung đánh thẳng vào đầu nó, đừng chém dưới chân!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_nong_tinh",
+        "text": "Ngon thì xuống đây solo với bà!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0005",
+    "group": "ally_abandoned",
+    "triggerEvent": "ALLY_ABANDONED",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "hoang_loan",
+        "text": "Ê con chó, bỏ tao lại à?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "ca_khia",
+        "text": "Ai bảo mày đi chậm như rùa thế?"
+      },
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, quay lại cứu tao nhanh lên!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0006",
+    "group": "siege_push",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đập cổng đi, nhanh lên!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "cuc_suc",
+        "text": "Địt mẹ, chúng nó thủ đông thế!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "hung_hang",
+        "text": "Phá cái cổng chết tiệt này xong tràn vào giết sạch!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0007",
+    "group": "roast_miss",
+    "triggerEvent": "PLAYER_ATTACK_MISS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Mày đang đánh nhau hay đang múa đấy?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Địt, tại gió to quá nó thổi lệch đường kiếm thôi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "hai_huoc",
+        "text": "Cả con Boss cũng đứng nhìn cười sặc rồi kìa!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0008",
+    "group": "aerial_dogfight",
+    "triggerEvent": "PLAYER_FLY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đuổi theo nó trên trời!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tinh_nghich",
+        "text": "Địt mẹ, nó bay nhanh thế bắt sao kịp!"
+      },
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "tu_tin",
+        "text": "Nhìn tao bổ thẳng từ trên mây xuống đây!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0009",
+    "group": "surrounded_rescue",
+    "triggerEvent": "ALLY_RESCUE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_hai_huoc",
+        "text": "Địt mẹ, chúng nó vây kín rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tao tới cứu mày đây! Đừng chết đấy, con chó!"
+      },
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng dậy, lát tao trả ơn gấp đôi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0010",
+    "group": "victory_flex",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "hung_hang",
+        "text": "Địt mẹ, thắng rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Thấy chưa, tao bảo mà!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "hai_huoc",
+        "text": "Hôm nay anh em đánh đẹp vãi, về mở tiệc thôi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0011",
+    "group": "double_boss",
+    "triggerEvent": "BOSS_SPAWN",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "hoang_loan",
+        "text": "Địt mẹ, sao lắm Boss thế?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_lanh_lung",
+        "text": "Chia nhau xử từng con, đừng đứng túm tụm."
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Holy shit, nó phun lửa cả hai bên luôn!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0012",
+    "group": "revenge_clash",
+    "triggerEvent": "PLAYER_SEE_ENEMY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày nhớ tao không? Hôm nay trả đủ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "ca_khia",
+        "text": "Ai thế? Lần trước mày quỳ nhanh quá tao không kịp nhớ mặt!"
+      },
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "cuc_suc",
+        "text": "Địt mẹ mày, vào đây tao nhắc lại cho nhớ!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0013",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0014",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0015",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0016",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0017",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0018",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0019",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0020",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0021",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0022",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0023",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0024",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0025",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0026",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0027",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0028",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0029",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0030",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0031",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0032",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0033",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0034",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0035",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0036",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0037",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0038",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0039",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0040",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0041",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0042",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0043",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0044",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Địt mẹ, tụi nó kéo sang kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0045",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0046",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0047",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0048",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0049",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0050",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0051",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0052",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0053",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0054",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0055",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0056",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0057",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0058",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0059",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0060",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0061",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0062",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0063",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0064",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0065",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0066",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0067",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0068",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0069",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0070",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0071",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0072",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0073",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0074",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0075",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0076",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Ê đồng đội, dồn vào thằng này đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0077",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0078",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0079",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0080",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0081",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0082",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0083",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0084",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0085",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0086",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0087",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0088",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0089",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0090",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0091",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0092",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0093",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0094",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0095",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0096",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0097",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0098",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0099",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0100",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0101",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0102",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0103",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0104",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0105",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0106",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0107",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0108",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Fuck, giáp tao vỡ mất rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0109",
+    "group": "auto_chain_3",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0110",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0111",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0112",
+    "group": "auto_chain_3",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0113",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0114",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0115",
+    "group": "auto_chain_3",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0116",
+    "group": "auto_chain_3",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0117",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0118",
+    "group": "auto_chain_3",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0119",
+    "group": "auto_chain_3",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0120",
+    "group": "auto_chain_3",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0121",
+    "group": "auto_chain_3",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0122",
+    "group": "auto_chain_3",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0123",
+    "group": "auto_chain_3",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0124",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0125",
+    "group": "auto_chain_3",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0126",
+    "group": "auto_chain_3",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0127",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0128",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0129",
+    "group": "auto_chain_3",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0130",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0131",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0132",
+    "group": "auto_chain_3",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0133",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0134",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0135",
+    "group": "auto_chain_3",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0136",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0137",
+    "group": "auto_chain_3",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0138",
+    "group": "auto_chain_3",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0139",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0140",
+    "group": "auto_chain_3",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Con Boss quay đầu nhìn tao rồi kìa!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0141",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0142",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0143",
+    "group": "auto_chain_4",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0144",
+    "group": "auto_chain_4",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0145",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0146",
+    "group": "auto_chain_4",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0147",
+    "group": "auto_chain_4",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0148",
+    "group": "auto_chain_4",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0149",
+    "group": "auto_chain_4",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0150",
+    "group": "auto_chain_4",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0151",
+    "group": "auto_chain_4",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0152",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0153",
+    "group": "auto_chain_4",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0154",
+    "group": "auto_chain_4",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0155",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0156",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0157",
+    "group": "auto_chain_4",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0158",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0159",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0160",
+    "group": "auto_chain_4",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0161",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0162",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0163",
+    "group": "auto_chain_4",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0164",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0165",
+    "group": "auto_chain_4",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0166",
+    "group": "auto_chain_4",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0167",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0168",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0169",
+    "group": "auto_chain_4",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0170",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0171",
+    "group": "auto_chain_4",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0172",
+    "group": "auto_chain_4",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Mày có thấy thằng hồi nãy trốn đâu không?"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0173",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0174",
+    "group": "auto_chain_5",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0175",
+    "group": "auto_chain_5",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0176",
+    "group": "auto_chain_5",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0177",
+    "group": "auto_chain_5",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0178",
+    "group": "auto_chain_5",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0179",
+    "group": "auto_chain_5",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0180",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0181",
+    "group": "auto_chain_5",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0182",
+    "group": "auto_chain_5",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0183",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0184",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0185",
+    "group": "auto_chain_5",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0186",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0187",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0188",
+    "group": "auto_chain_5",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0189",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0190",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0191",
+    "group": "auto_chain_5",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0192",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0193",
+    "group": "auto_chain_5",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0194",
+    "group": "auto_chain_5",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0195",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0196",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0197",
+    "group": "auto_chain_5",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0198",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0199",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0200",
+    "group": "auto_chain_5",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0201",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0202",
+    "group": "auto_chain_5",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0203",
+    "group": "auto_chain_5",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0204",
+    "group": "auto_chain_5",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Đứng yên ba giây tao bắn tuyệt kỹ!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0205",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0206",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0207",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0208",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0209",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0210",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0211",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0212",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0213",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0214",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0215",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0216",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0217",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0218",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0219",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0220",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0221",
+    "group": "auto_chain_0",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0222",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0223",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0224",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0225",
+    "group": "auto_chain_0",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0226",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0227",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0228",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0229",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0230",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0231",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0232",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0233",
+    "group": "auto_chain_0",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0234",
+    "group": "auto_chain_0",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0235",
+    "group": "auto_chain_0",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0236",
+    "group": "auto_chain_0",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Bên phải sập rồi giữ chặt tuyến đi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0237",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0238",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0239",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0240",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0241",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0242",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0243",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0244",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0245",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0246",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0247",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0248",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0249",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0250",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0251",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0252",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0253",
+    "group": "auto_chain_1",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0254",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0255",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0256",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0257",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0258",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0259",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0260",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0261",
+    "group": "auto_chain_1",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0262",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0263",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0264",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0265",
+    "group": "auto_chain_1",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0266",
+    "group": "auto_chain_1",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0267",
+    "group": "auto_chain_1",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0268",
+    "group": "auto_chain_1",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "female",
+        "personality": "nu_giang_ho",
+        "text": "Trời ơi, thằng kia gáy to mà chạy nhanh vãi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0269",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0270",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0271",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0272",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Yên tâm tao vòng sau lưng khóa chân nó rồi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0273",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0274",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0275",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0276",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Tránh sang một bên đừng chắn đường chém của tao!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0277",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0278",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0279",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0280",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Địt cụ nó đánh đau thật đấy, bật nộ luôn đi!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0281",
+    "group": "auto_chain_2",
+    "triggerEvent": "PLAYER_START_CHASE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0282",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0283",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0284",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Ngon thì đánh đi tao đứng sau bơm máu cho!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0285",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_CALL_HELP",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0286",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0287",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0288",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Nó lủi qua đồi kia rồi đuổi theo mau!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0289",
+    "group": "auto_chain_2",
+    "triggerEvent": "ALLY_STEAL_KILL",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đừng cho nó thoát dù chỉ một bước!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0290",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0291",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0292",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Nhắm thẳng vào đầu con quái mà xả chiêu!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0293",
+    "group": "auto_chain_2",
+    "triggerEvent": "SIEGE_GATE_BREAK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Holy shit, sát thương nổ to điên người!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0294",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0295",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0296",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "female",
+        "personality": "nu_tu_tin",
+        "text": "Kệ mẹ nó, phá xong cánh cổng này là thắng!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0297",
+    "group": "auto_chain_2",
+    "triggerEvent": "VICTORY",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Đánh tiếp, sợ cái đéo gì!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0298",
+    "group": "auto_chain_2",
+    "triggerEvent": "MASS_BATTLE_CHAOS",
+    "minProfanity": 0,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Cú đó đẹp nhất trận luôn rồi đấy!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0299",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_RAGE",
+    "minProfanity": 1,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "male",
+        "personality": "tre_trau",
+        "text": "Chạy nhanh ra khỏi vùng đỏ mau!"
+      }
+    ]
+  },
+  {
+    "id": "CONV_0300",
+    "group": "auto_chain_2",
+    "triggerEvent": "BOSS_ATTACK",
+    "minProfanity": 2,
+    "turns": [
+      {
+        "role": "A",
+        "gender": "male",
+        "personality": "giang_ho",
+        "text": "Tao sắp kết liễu được nó rồi!"
+      },
+      {
+        "role": "B",
+        "gender": "male",
+        "personality": "day_dan",
+        "text": "Non thế, để tao chỉ cho cách kết thúc nhanh!"
+      },
+      {
+        "role": "C",
+        "gender": "female",
+        "personality": "nu_ca_khia",
+        "text": "Xong phim rồi anh em ơi!"
+      }
+    ]
+  }
+]

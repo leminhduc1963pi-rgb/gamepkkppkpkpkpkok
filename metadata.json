@@ -1,0 +1,6 @@
+{
+  "name": "Omega Realm 3D",
+  "description": "An open-world 3D Action RPG in Three.js with procedural biomes, rigged customizable hero, multi-phase Titan boss combat, PBR materials, and GLSL VFX.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

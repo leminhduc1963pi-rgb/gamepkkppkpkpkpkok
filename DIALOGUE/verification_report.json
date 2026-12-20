@@ -1,0 +1,171 @@
+{
+  "verifiedAt": "2026-12-19T21:10:18.245Z",
+  "allChecksPassed": true,
+  "totalLines": 21500,
+  "uniqueTexts": 21500,
+  "duplicateTexts": 0,
+  "duplicateIds": 0,
+  "invalidFields": 0,
+  "voiceProfiles": 50,
+  "maleVoices": 28,
+  "femaleVoices": 22,
+  "conversationChains": 300,
+  "languages": {
+    "vi": 17200,
+    "en": 4300
+  },
+  "profanityCounts": {
+    "0": 13888,
+    "1": 2520,
+    "2": 2443,
+    "3": 2649
+  },
+  "catFailures": [],
+  "stressTestMs": 7.98,
+  "testResults": [
+    {
+      "id": "TEST 01",
+      "name": "Hai nhân vật đuổi bắt và chửi nhau",
+      "units": 2,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 25,
+      "femaleHits": 15,
+      "profanityPct": 38,
+      "selectLatencyMs": 0.09,
+      "pass": true
+    },
+    {
+      "id": "TEST 02",
+      "name": "10 nhân vật hỗn chiến",
+      "units": 10,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 19,
+      "femaleHits": 21,
+      "profanityPct": 23,
+      "selectLatencyMs": 0.06,
+      "pass": true
+    },
+    {
+      "id": "TEST 03",
+      "name": "50 nhân vật vừa chạy vừa đánh",
+      "units": 50,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 27,
+      "femaleHits": 13,
+      "profanityPct": 38,
+      "selectLatencyMs": 0.04,
+      "pass": true
+    },
+    {
+      "id": "TEST 04",
+      "name": "100 nhân vật chửi nhau và gọi đồng đội",
+      "units": 100,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 30,
+      "femaleHits": 10,
+      "profanityPct": 23,
+      "selectLatencyMs": 0.04,
+      "pass": true
+    },
+    {
+      "id": "TEST 05",
+      "name": "300 nhân vật chiến đấu với nhiều Boss",
+      "units": 300,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 21,
+      "femaleHits": 19,
+      "profanityPct": 20,
+      "selectLatencyMs": 0.05,
+      "pass": true
+    },
+    {
+      "id": "TEST 06",
+      "name": "500 nhân vật hỗn chiến nhiều phe",
+      "units": 500,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 22,
+      "femaleHits": 18,
+      "profanityPct": 23,
+      "selectLatencyMs": 0.05,
+      "pass": true
+    },
+    {
+      "id": "TEST 07",
+      "name": "1.000 nhân vật chiến đấu cùng lúc",
+      "units": 1000,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 26,
+      "femaleHits": 14,
+      "profanityPct": 33,
+      "selectLatencyMs": 0.04,
+      "pass": true
+    },
+    {
+      "id": "TEST 08",
+      "name": "Boss khổng lồ xuất hiện và nổi giận",
+      "units": 100,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 26,
+      "femaleHits": 14,
+      "profanityPct": 18,
+      "selectLatencyMs": 0.03,
+      "pass": true
+    },
+    {
+      "id": "TEST 09",
+      "name": "Đồng đội bị bao vây và gọi cứu viện",
+      "units": 60,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 19,
+      "femaleHits": 21,
+      "profanityPct": 10,
+      "selectLatencyMs": 0.04,
+      "pass": true
+    },
+    {
+      "id": "TEST 10",
+      "name": "Nhân vật truy đuổi Boss đang bay",
+      "units": 40,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 29,
+      "femaleHits": 11,
+      "profanityPct": 28,
+      "selectLatencyMs": 0.11,
+      "pass": true
+    },
+    {
+      "id": "TEST 11",
+      "name": "Trận chiến công thành",
+      "units": 200,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 29,
+      "femaleHits": 11,
+      "profanityPct": 15,
+      "selectLatencyMs": 0.04,
+      "pass": true
+    },
+    {
+      "id": "TEST 12",
+      "name": "Nhiều nhân vật nam nữ tranh kết liễu Boss",
+      "units": 80,
+      "picked": 40,
+      "dupes": 0,
+      "maleHits": 20,
+      "femaleHits": 20,
+      "profanityPct": 20,
+      "selectLatencyMs": 0.04,
+      "pass": true
+    }
+  ]
+}

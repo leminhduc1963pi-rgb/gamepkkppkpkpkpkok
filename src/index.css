@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Oxanium', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: #0b0e14;
+    color: #f1f5f9;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sro-panel {
+  background: linear-gradient(180deg, rgba(28, 23, 18, 0.94) 0%, rgba(15, 13, 10, 0.96) 100%);
+  border: 1px solid #8a7243;
+  box-shadow:
+    inset 0 1px 0 rgba(243, 213, 138, 0.2),
+    0 10px 26px rgba(0, 0, 0, 0.65);
+}
+
+.sro-groove {
+  background: #0c0a08;
+  border: 1px solid rgba(138, 114, 67, 0.45);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.sro-hp-fill {
+  background: linear-gradient(180deg, #e85547 0%, #b7241a 55%, #8a160f 100%);
+}
+
+.sro-mp-fill {
+  background: linear-gradient(180deg, #52a6f5 0%, #2468c8 55%, #16448c 100%);
+}
+
+.sro-stam-fill {
+  background: linear-gradient(180deg, #f0c252 0%, #b57b1b 100%);
+}
+
+.sro-xp-fill {
+  background: linear-gradient(90deg, #a67c2e 0%, #f3d58a 50%, #d49b38 100%);
+}
+
+.sro-orb-lit {
+  background: radial-gradient(circle at 32% 30%, #fff4c2 0%, #f59e0b 48%, #b91c1c 100%);
+  border-color: #f3d58a;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+}
+
+@keyframes dmgBloodPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -34%) scale(0.45) rotate(-4deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -68%) scale(1.32) rotate(2deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate(-50%, -92%) scale(1.06) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -148%) scale(0.9) rotate(-1deg);
+  }
+}
+
+.dmg-pop-blood {
+  font-family: 'Oxanium', system-ui, sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-shadow:
+    -1px -1px 0 #140305,
+    1px -1px 0 #140305,
+    -1px 1px 0 #140305,
+    1px 1px 0 #140305,
+    0 2px 4px rgba(0, 0, 0, 0.9);
+  animation: dmgBloodPop 860ms cubic-bezier(0.16, 0.9, 0.28, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.dmg-blood-crit {
+  font-size: clamp(13px, 1.15vw, 17px);
+  color: #fde047;
+  text-shadow:
+    -1px -1px 0 #450a0a,
+    1px -1px 0 #450a0a,
+    -1px 1px 0 #450a0a,
+    1px 1px 0 #450a0a,
+    0 0 8px rgba(239, 68, 68, 0.85);
+}
+
+.dmg-blood-normal {
+  font-size: clamp(11px, 0.95vw, 14px);
+  color: #ff6b72;
+}
+
+.dmg-blood-magic {
+  font-size: clamp(12px, 1.0vw, 15px);
+  color: #f472b6;
+}
+
+.dmg-blood-heal {
+  font-size: clamp(12px, 1.0vw, 15px);
+  color: #4ade80;
+  text-shadow:
+    -1px -1px 0 #052e16,
+    1px -1px 0 #052e16,
+    -1px 1px 0 #052e16,
+    1px 1px 0 #052e16,
+    0 0 6px rgba(34, 197, 94, 0.65);
+}
+
+.dmg-blood-boss {
+  font-size: clamp(13px, 1.15vw, 17px);
+  color: #fb7185;
+  text-shadow:
+    -1px -1px 0 #3b0712,
+    1px -1px 0 #3b0712,
+    -1px 1px 0 #3b0712,
+    1px 1px 0 #3b0712,
+    0 0 8px rgba(225, 29, 72, 0.8);
+}
+
+

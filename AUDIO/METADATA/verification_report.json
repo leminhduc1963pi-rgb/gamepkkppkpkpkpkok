@@ -1,0 +1,80 @@
+{
+  "verifiedAt": "2026-12-19T20:36:23.893Z",
+  "totalAssetsChecked": 517,
+  "kicksChecked": 150,
+  "bassesChecked": 150,
+  "missingFiles": 0,
+  "silentCount": 0,
+  "clippedCount": 0,
+  "badPhaseCount": 0,
+  "duplicateShaCount": 0,
+  "nearDuplicateKickPairs": 1,
+  "nearDuplicateBassPairs": 0,
+  "oggDecodeSampleChecked": 66,
+  "oggDecodeFail": 0,
+  "minRmsDb": -25.11,
+  "maxPeakDb": -1,
+  "stressScenarios": [
+    {
+      "fighters": 1,
+      "bosses": 0,
+      "maxVoices": 40,
+      "peakActiveVoices": 40,
+      "finalActiveVoices": 40,
+      "spawned": 128,
+      "culled": 43,
+      "throttled": 69,
+      "stolen": 87,
+      "withinBudget": true
+    },
+    {
+      "fighters": 50,
+      "bosses": 1,
+      "maxVoices": 40,
+      "peakActiveVoices": 40,
+      "finalActiveVoices": 40,
+      "spawned": 152,
+      "culled": 291,
+      "throttled": 222,
+      "stolen": 111,
+      "withinBudget": true
+    },
+    {
+      "fighters": 200,
+      "bosses": 2,
+      "maxVoices": 40,
+      "peakActiveVoices": 40,
+      "finalActiveVoices": 40,
+      "spawned": 177,
+      "culled": 914,
+      "throttled": 839,
+      "stolen": 137,
+      "withinBudget": true
+    },
+    {
+      "fighters": 500,
+      "bosses": 3,
+      "maxVoices": 52,
+      "peakActiveVoices": 52,
+      "finalActiveVoices": 52,
+      "spawned": 198,
+      "culled": 2015,
+      "throttled": 2182,
+      "stolen": 140,
+      "withinBudget": true
+    },
+    {
+      "fighters": 1000,
+      "bosses": 4,
+      "maxVoices": 52,
+      "peakActiveVoices": 52,
+      "finalActiveVoices": 52,
+      "spawned": 203,
+      "culled": 3839,
+      "throttled": 4558,
+      "stolen": 146,
+      "withinBudget": true
+    }
+  ],
+  "allChecksPassed": true
+}
