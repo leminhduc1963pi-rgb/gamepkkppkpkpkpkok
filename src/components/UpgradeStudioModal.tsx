@@ -658,8 +658,8 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       onChange={(e) => updateVideo({ codec: e.target.value as VideoCodecFamily })}
                       className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
                     >
+                      <option value="avc">H.264 / AVC (GPU Nhanh · Mặc định)</option>
                       <option value="auto">Tự động chọn tốt nhất</option>
-                      <option value="avc">H.264 / AVC</option>
                       <option value="hevc">HEVC / H.265</option>
                       <option value="av1">AV1</option>
                       <option value="vp9">VP9</option>
@@ -741,7 +741,14 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       onChange={(e) => updateVideo({ includeHud: e.target.checked })}
                       className="accent-amber-400"
                     />
-                    Bật mặc định · Hiển thị đầy đủ bảng thông số như màn hình game (Nhân vật, Hồn Nộ, HP/MP/Thể lực, Nhiệm vụ, Boss, Radar, 10 Chiêu Siêu Nhân, Thanh Kỹ Năng &amp; EXP)
+                    <span>
+                      Hiển thị HUD đầy đủ (Nhân vật, HP/MP, Boss, Radar, Kỹ năng) ·{' '}
+                      <span className={videoConfig.includeHud ? 'text-[#b9aa8a]' : 'text-emerald-300 font-semibold'}>
+                        {videoConfig.includeHud
+                          ? 'Tắt mục này để chạy Zero-Copy GPU (bỏ qua Canvas 2D, nhanh hơn)'
+                          : 'Đang bật Zero-Copy GPU (bỏ qua Canvas 2D)'}
+                      </span>
+                    </span>
                   </label>
                   {videoStatus && (
                     <span

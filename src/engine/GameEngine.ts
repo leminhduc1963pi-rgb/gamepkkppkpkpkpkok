@@ -252,6 +252,7 @@ export class GameEngine {
   private aerialFlipTimer = 0;
   private aerialFlipDuration = 0.56;
   private aerialFlipCooldowns: [number, number, number, number] = [0, 0, 0, 0];
+  private autoFlipCooldown = 0;
   private aerialFlipKind: 'forward' | 'backflip_kick' | 'barrel_roll_slash' | 'triple_sky_flip' = 'forward';
   private aerialFlipSlamFired = false;
   private aerialFlipDir = new THREE.Vector3();
@@ -2178,7 +2179,7 @@ export class GameEngine {
     const p = this.playerFighter;
     if (!p || p.dead || this.dodgeCooldown > 0 || this.stamina < 10) return;
     this.stamina -= 10;
-    this.dodgeCooldown = 0.55;
+    this.dodgeCooldown = 0.32;
     p.invulnTimer = 0.45;
     p.pendingSkill = null;
     p.combatMove = null;
@@ -2236,10 +2237,10 @@ export class GameEngine {
     this.stamina -= staminaCost;
 
     const specs = [
-      { cd: 0.9, dur: 0.56, inv: 0.68, vy: 17.5, fwd: 26, color: 0x38bdf8, spark: 0x7dd3fc, action: 'frontflip' as const, label: 'Nhào Lộn Tiến', dmgMult: 0, rad: 0, eff: 'none' as const },
-      { cd: 1.3, dur: 0.62, inv: 0.74, vy: 15.5, fwd: -18, color: 0xf43f5e, spark: 0xfbbf24, action: 'backflip_kick' as const, label: 'Lộn Ngược Đá Xoáy', dmgMult: 1.55, rad: 5.8, eff: 'airborne' as const },
-      { cd: 1.6, dur: 0.58, inv: 0.72, vy: 11.5, fwd: 36, color: 0xa855f7, spark: 0x34d399, action: 'barrel_roll_slash' as const, label: 'Lăn Xoắn Phá Không', dmgMult: 1.85, rad: 6.2, eff: 'stun' as const },
-      { cd: 2.4, dur: 0.78, inv: 0.9, vy: 23.5, fwd: 22, color: 0xf59e0b, spark: 0xfef08a, action: 'triple_sky_flip' as const, label: 'Tam Liên Hoàn Không', dmgMult: 2.45, rad: 8.0, eff: 'stun' as const },
+      { cd: 0.9, dur: 0.56, inv: 0.68, vy: 17.5, fwd: 34, color: 0x38bdf8, spark: 0x7dd3fc, action: 'frontflip' as const, label: 'Nhào Lộn Tiến', dmgMult: 0, rad: 0, eff: 'none' as const },
+      { cd: 1.3, dur: 0.62, inv: 0.74, vy: 15.5, fwd: -23.5, color: 0xf43f5e, spark: 0xfbbf24, action: 'backflip_kick' as const, label: 'Lộn Ngược Đá Xoáy', dmgMult: 1.55, rad: 5.8, eff: 'airborne' as const },
+      { cd: 1.6, dur: 0.58, inv: 0.72, vy: 11.5, fwd: 47, color: 0xa855f7, spark: 0x34d399, action: 'barrel_roll_slash' as const, label: 'Lăn Xoắn Phá Không', dmgMult: 1.85, rad: 6.2, eff: 'stun' as const },
+      { cd: 2.4, dur: 0.78, inv: 0.9, vy: 23.5, fwd: 28.5, color: 0xf59e0b, spark: 0xfef08a, action: 'triple_sky_flip' as const, label: 'Tam Liên Hoàn Không', dmgMult: 2.45, rad: 8.0, eff: 'stun' as const },
     ];
     const spec = specs[idx];
 
@@ -2254,7 +2255,7 @@ export class GameEngine {
     p.combatMoveAnim = 'none';
     p.activeSkillName = spec.label;
 
-    if (this._moveDir.lengthSq() > 0.01) {
+    if (!this.autoBattle && this._moveDir.lengthSq() > 0.01) {
       this.aerialFlipDir.copy(this._moveDir).normalize();
       p.yaw = Math.atan2(this.aerialFlipDir.x, this.aerialFlipDir.z);
     } else {
@@ -3930,6 +3931,7 @@ export class GameEngine {
     for (let i = 0; i < 4; i++) {
       if (this.aerialFlipCooldowns[i] > 0) this.aerialFlipCooldowns[i] = Math.max(0, this.aerialFlipCooldowns[i] - dt);
     }
+    if (this.autoFlipCooldown > 0) this.autoFlipCooldown = Math.max(0, this.autoFlipCooldown - dt);
     if (this.mountSkillCooldown > 0) this.mountSkillCooldown = Math.max(0, this.mountSkillCooldown - dt);
     if (this.comboResetTimer > 0) this.comboResetTimer -= dt;
     if (this.victoryBannerTimer > 0) this.victoryBannerTimer -= dt;
@@ -4105,6 +4107,41 @@ export class GameEngine {
             this.applyDamageToAnyTarget(tId, dmg, kDir, kForce, eff, crit, atk, atk.team, false, hitZone, hitWorldPos),
           this.battlefield,
         );
+        if (
+          this.autoFlipCooldown <= 0 &&
+          !p.dead &&
+          !pMount &&
+          !p.pendingSkill &&
+          !p.combatMove &&
+          this.aerialFlipTimer <= 0 &&
+          this.stamina >= 28 &&
+          Math.random() < 0.045
+        ) {
+          const flipTarget =
+            (p.targetId ? this._targetById.get(p.targetId) : null) ||
+            this.findNearestHostileForPlayer(22);
+          if (flipTarget && !flipTarget.dead && flipTarget.team !== p.team) {
+            const fdx = flipTarget.pos.x - p.pos.x;
+            const fdz = flipTarget.pos.z - p.pos.z;
+            const fDist = Math.hypot(fdx, fdz);
+            if (fDist <= 22) {
+              p.yaw = Math.atan2(fdx, fdz);
+              let flipKind: 'forward' | 'backflip_kick' | 'barrel_roll_slash' | 'triple_sky_flip' = 'forward';
+              if (fDist < 6.2 && this.aerialFlipCooldowns[1] <= 0 && Math.random() < 0.6) {
+                flipKind = 'backflip_kick';
+              } else if ((flipTarget.isBoss || fDist < 9.5) && this.aerialFlipCooldowns[3] <= 0 && Math.random() < 0.55) {
+                flipKind = 'triple_sky_flip';
+              } else if (fDist <= 15.5 && this.aerialFlipCooldowns[2] <= 0 && Math.random() < 0.65) {
+                flipKind = 'barrel_roll_slash';
+              } else if (this.aerialFlipCooldowns[0] <= 0) {
+                flipKind = 'forward';
+              }
+              if (this.triggerAerialFlip(flipKind)) {
+                this.autoFlipCooldown = 5.5 + Math.random() * 4.5;
+              }
+            }
+          }
+        }
       } else {
         p.rig.setLodTier?.('high');
         this.stepManualPlayer(p, dt, elapsed);
@@ -5889,7 +5926,7 @@ export class GameEngine {
             this.pipeline.resize(w, h, this.camera);
             return () => this.onResize();
           },
-          prepareOfflineFramePipeline: (targetW, targetH, totalFrames) => {
+          prepareOfflineFramePipeline: (targetW, targetH, totalFrames, includeHud = true) => {
             this.offlineExportPaused = true;
             const prevCamAspect = this.camera.aspect;
             let pipelineRestored = false;
@@ -5909,7 +5946,7 @@ export class GameEngine {
             const camRightVec = new THREE.Vector3(1, 0, 0);
 
             return {
-              stepAndRenderFrame: (fixedDt: number, simTimeSec: number, frameIdx: number) => {
+              stepAndRenderFrame: (fixedDt: number, simTimeSec: number, frameIdx: number, stepIncludeHud = includeHud) => {
                 this.offlineSimElapsed = simTimeSec;
                 const elapsed = baseElapsed + simTimeSec;
 
@@ -6025,7 +6062,7 @@ export class GameEngine {
                 } else {
                   this.pipeline.renderFrame(this.scene, this.camera);
                 }
-                return this.buildOfflineHudFrameData(simTimeSec, exportFps);
+                return stepIncludeHud ? this.buildOfflineHudFrameData(simTimeSec, exportFps) : null;
               },
               drainAudioCues: () => {
                 const drained = this.offlineAudioCues.slice();

@@ -85,6 +85,7 @@ export class AudioAssetBank {
   private offlineRecordedSamples: RecordedBankSample[] = [];
   private offlineLastSampleByAsset = new Map<string, number>();
   private exportPreloadDone = false;
+  private exportPreloadPromise: Promise<number> | null = null;
 
   public beginOfflineCapture(getTimeSec: () => number) {
     this.offlineClockFn = getTimeSec;
@@ -175,8 +176,36 @@ export class AudioAssetBank {
     return picked;
   }
 
+  private async fetchAudioBytesWithPersistentCache(url: string): Promise<ArrayBuffer> {
+    const cacheName = 'omega-audio-bank-v1';
+    try {
+      if (typeof caches !== 'undefined') {
+        const cache = await caches.open(cacheName);
+        const cachedRes = await cache.match(url);
+        if (cachedRes && cachedRes.ok) {
+          return await cachedRes.arrayBuffer();
+        }
+        const netRes = await fetch(url);
+        if (!netRes.ok) throw new Error(`HTTP ${netRes.status}`);
+        cache.put(url, netRes.clone()).catch(() => {});
+        return await netRes.arrayBuffer();
+      }
+    } catch {
+      // Fall through to standard fetch when Cache API is blocked/unavailable
+    }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.arrayBuffer();
+  }
+
   public async loadBuffer(ctx: AudioContext, id: string): Promise<AudioBuffer | null> {
-    if (this.bufferCache.has(id)) return this.bufferCache.get(id)!;
+    const existingBuf = this.bufferCache.get(id);
+    if (existingBuf) {
+      // Touch LRU order so frequently used samples remain pinned across exports
+      this.bufferCache.delete(id);
+      this.bufferCache.set(id, existingBuf);
+      return existingBuf;
+    }
     if (this.failedIds.has(id)) return null;
     const existing = this.pendingDecodes.get(id);
     if (existing) return existing;
@@ -185,12 +214,11 @@ export class AudioAssetBank {
     const asset = this.byId.get(id);
     if (!asset || typeof fetch === 'undefined') return null;
 
-    const promise = fetch(asset.oggUrl)
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    const promise = this.fetchAudioBytesWithPersistentCache(asset.oggUrl)
       .then((arr) => ctx.decodeAudioData(arr))
       .then((decoded) => {
-        // Lightweight LRU cap at ~220 decoded AudioBuffers so combat hits, kicks, basses & bosses stay hot
-        if (this.bufferCache.size >= 220) {
+        // Keep up to 400 decoded AudioBuffers hot in RAM across gameplay & repeated video exports
+        if (this.bufferCache.size >= 400) {
           const oldestKey = this.bufferCache.keys().next().value;
           if (oldestKey) this.bufferCache.delete(oldestKey);
         }
@@ -260,66 +288,104 @@ export class AudioAssetBank {
     onProgress?: (loaded: number, total: number) => void,
   ): Promise<number> {
     if (this.exportPreloadDone && this.bufferCache.size >= 40) {
+      onProgress?.(this.bufferCache.size, this.bufferCache.size);
       return this.bufferCache.size;
     }
-    const idx = await this.ensureIndex();
-    if (!idx) return this.bufferCache.size;
-
-    const categoryLimits: Record<string, number> = {
-      WEAPONS: 8,
-      COMBAT: 8,
-      IMPACTS: 8,
-      EXPLOSIONS: 6,
-      BOSSES: 6,
-      MONSTERS: 5,
-      FOOTSTEPS: 5,
-      KICK: 6,
-      BASS: 5,
-      WEATHER: 4,
-      CINEMATIC: 3,
-    };
-
-    const idsToLoad: string[] = [];
-    const seen = new Set<string>();
-    const addId = (id: string) => {
-      if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.failedIds.has(id)) {
-        seen.add(id);
-        idsToLoad.push(id);
-      }
-    };
-
-    for (const [cat, maxCount] of Object.entries(categoryLimits)) {
-      const list = this.byCategory.get(cat) || [];
-      for (let i = 0; i < Math.min(maxCount, list.length); i++) {
-        addId(list[i].id);
-      }
+    if (this.exportPreloadPromise) {
+      return this.exportPreloadPromise;
     }
 
-    const total = idsToLoad.length;
-    if (total === 0) {
+    this.exportPreloadPromise = (async () => {
+      const idx = await this.ensureIndex();
+      if (!idx) return this.bufferCache.size;
+
+      const categoryLimits: Record<string, number> = {
+        WEAPONS: 8,
+        COMBAT: 8,
+        IMPACTS: 8,
+        EXPLOSIONS: 6,
+        BOSSES: 6,
+        MONSTERS: 5,
+        FOOTSTEPS: 5,
+        KICK: 6,
+        BASS: 5,
+        WEATHER: 4,
+        CINEMATIC: 3,
+      };
+
+      const idsToLoad: string[] = [];
+      const seen = new Set<string>();
+      const addId = (id: string) => {
+        if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.failedIds.has(id)) {
+          seen.add(id);
+          idsToLoad.push(id);
+        }
+      };
+
+      for (const [cat, maxCount] of Object.entries(categoryLimits)) {
+        const list = this.byCategory.get(cat) || [];
+        for (let i = 0; i < Math.min(maxCount, list.length); i++) {
+          addId(list[i].id);
+        }
+      }
+
+      const total = idsToLoad.length;
+      if (total === 0) {
+        this.exportPreloadDone = true;
+        return this.bufferCache.size;
+      }
+
+      const deadlineMs = performance.now() + 5500;
+      const loadWithTimeout = (id: string) =>
+        Promise.race([
+          this.loadBuffer(ctx, id).catch(() => null),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2200)),
+        ]);
+
+      let done = 0;
+      const batchSize = 20;
+      for (let i = 0; i < total; i += batchSize) {
+        if (performance.now() >= deadlineMs) break;
+        const batch = idsToLoad.slice(i, i + batchSize);
+        await Promise.all(batch.map((id) => loadWithTimeout(id)));
+        done += batch.length;
+        onProgress?.(Math.min(done, total), total);
+      }
+
       this.exportPreloadDone = true;
       return this.bufferCache.size;
+    })();
+
+    try {
+      return await this.exportPreloadPromise;
+    } finally {
+      this.exportPreloadPromise = null;
     }
+  }
 
-    const deadlineMs = performance.now() + 6500;
-    const loadWithTimeout = (id: string) =>
-      Promise.race([
-        this.loadBuffer(ctx, id).catch(() => null),
-        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2500)),
-      ]);
+  public async preloadSpecificIds(ctx: AudioContext, ids: string[], maxWaitMs = 2500): Promise<void> {
+    if (!ids.length) return;
+    await this.ensureIndex();
+    const missing: string[] = [];
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.failedIds.has(id)) {
+        seen.add(id);
+        missing.push(id);
+      }
+    }
+    if (missing.length === 0) return;
 
-    let done = 0;
+    const deadlineMs = performance.now() + maxWaitMs;
     const batchSize = 16;
-    for (let i = 0; i < total; i += batchSize) {
+    for (let i = 0; i < missing.length; i += batchSize) {
       if (performance.now() >= deadlineMs) break;
-      const batch = idsToLoad.slice(i, i + batchSize);
-      await Promise.all(batch.map((id) => loadWithTimeout(id)));
-      done += batch.length;
-      onProgress?.(Math.min(done, total), total);
+      const batch = missing.slice(i, i + batchSize);
+      await Promise.race([
+        Promise.all(batch.map((id) => this.loadBuffer(ctx, id).catch(() => null))),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+      ]);
     }
-
-    this.exportPreloadDone = true;
-    return this.bufferCache.size;
   }
 
   /**

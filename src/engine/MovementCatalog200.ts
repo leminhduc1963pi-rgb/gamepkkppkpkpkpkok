@@ -74,7 +74,7 @@ const ARCHETYPE_FLAVORS: Record<MovementArchetypeId, ArchetypeSkillFlavor> = {
       aerial_chase: 'Truy đuổi đối thủ đang bay với cú tăng tốc trên không',
       shadow_movement: 'Bứt tốc tạt sườn kèm 4 dư ảnh điện quang đánh lạc hướng',
       world_travel: 'Mở tuyến siêu tốc vượt qua địa hình đồng bằng và sông suối',
-      god_movement: 'Hóa thân Thần Tốc 8 giây: miễn giảm tốc, bay + lướt nước + tàn ảnh vô hạn',
+      god_movement: 'Hóa thân Thần Tốc 14.5 giây (+6s): miễn giảm tốc, bay + lướt nước + tàn ảnh vô hạn',
     },
   },
   SkySeraph: {
@@ -854,7 +854,7 @@ function buildMovementCatalog200(): MovementSkillDefinition[] {
           speedMultiplier = 2.35 * Math.max(flavor.speedBias, flavor.flightBias);
           impulseForward = 28;
           impulseUp = 16;
-          duration = 8.5;
+          duration = 14.5;
           gravityOverride = 0;
           aoeImpactRadius = 7.5;
           aoeDamageMult = 1.1;
@@ -880,8 +880,8 @@ function buildMovementCatalog200(): MovementSkillDefinition[] {
         audioKind: CATEGORY_TO_AUDIO[cat.id],
         trailStyle: arch.trailStyle,
         vfxColorHex: colorHex,
-        speedMultiplier: Number(speedMultiplier.toFixed(2)),
-        impulseForward: Math.round(impulseForward * 10) / 10,
+        speedMultiplier: Number((speedMultiplier * 1.3).toFixed(2)),
+        impulseForward: Math.round(impulseForward * 1.3 * 10) / 10,
         impulseUp: Math.round(impulseUp * 10) / 10,
         duration: Number(duration.toFixed(2)),
         range,
@@ -892,7 +892,7 @@ function buildMovementCatalog200(): MovementSkillDefinition[] {
         spiralRadius: Number(spiralRadius.toFixed(2)),
         spiralRpm: Number(spiralRpm.toFixed(2)),
         afterimageInterval,
-        cooldown: Number(cooldown.toFixed(2)),
+        cooldown: Math.max(0.3, Number((cooldown * 0.4).toFixed(2))),
         staminaCost,
         comboNext: comboInfo.next,
         comboLabel: comboInfo.label,

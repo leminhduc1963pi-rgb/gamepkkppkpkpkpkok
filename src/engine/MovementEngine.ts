@@ -123,16 +123,16 @@ export interface SupermanSkillSpec {
 }
 
 export const SUPERMAN_10_SKILLS: SupermanSkillSpec[] = [
-  { id: 'SUPER_DASH', nameVi: 'Siêu Bứt Tốc', hotkey: '=', category: 'super_speed', cooldownSec: 2.0, descriptionVi: 'Bứt tốc siêu thanh mặt đất & không trung' },
-  { id: 'SKY_ROCKET', nameVi: 'Tiễn Không Vọt Trời', hotkey: 'Space', category: 'super_jump', cooldownSec: 1.5, descriptionVi: 'Phóng vọt thẳng lên tầng mây với sóng xung kích' },
-  { id: 'HYPER_FLIGHT', nameVi: 'Siêu Phi Hành', hotkey: 'X', category: 'free_flight', cooldownSec: 0.6, descriptionVi: 'Bay tự do tốc độ cao định hướng chuẩn xác' },
-  { id: 'FLASH_BLINK', nameVi: 'Thuấn Di Tia Chớp', hotkey: 'P', category: 'teleport_dash', cooldownSec: 2.2, descriptionVi: 'Dịch chuyển lướt chớp 32m không xuyên tường' },
-  { id: 'METEOR_DIVE', nameVi: 'Thiên Thạch Giáng', hotkey: 'O', category: 'meteor_drop', cooldownSec: 3.6, descriptionVi: 'Bổ nhào từ trên cao nổ địa chấn diện rộng' },
-  { id: 'PHANTOM_LEAP', nameVi: 'Ảo Ảnh Đằng Không', hotkey: ',', category: 'parkour_master', cooldownSec: 1.6, descriptionVi: 'Bật nhảy vượt địa hình + vọt không trung' },
-  { id: 'SONIC_EVADE', nameVi: 'Siêu Âm Né Đòn', hotkey: 'Shift', category: 'lightning_dash', cooldownSec: 1.6, descriptionVi: 'Lướt sấm sét né đòn kèm tàn ảnh tốc độ' },
-  { id: 'TURBO_SLIDE', nameVi: 'Siêu Trượt Phản Lực', hotkey: 'Z', category: 'hyper_slide', cooldownSec: 1.4, descriptionVi: 'Trượt tốc độ cao xuyên địa hình dốc' },
-  { id: 'AERIAL_CONTROL', nameVi: 'Khống Chế Không Trung', hotkey: '.', category: 'hover_control', cooldownSec: 1.4, descriptionVi: 'Lơ lửng ổn định, đảo góc 3D & không chiến' },
-  { id: 'GODSPEED_CHARGE', nameVi: 'Thần Tốc Bộc Phát', hotkey: '0', category: 'god_movement', cooldownSec: 6.5, descriptionVi: 'Kích hoạt cực hạn thần tốc + hào quang vàng' },
+  { id: 'SUPER_DASH', nameVi: 'Siêu Bứt Tốc', hotkey: '=', category: 'super_speed', cooldownSec: 0.8, descriptionVi: 'Bứt tốc siêu thanh mặt đất & không trung' },
+  { id: 'SKY_ROCKET', nameVi: 'Tiễn Không Vọt Trời', hotkey: 'Space', category: 'super_jump', cooldownSec: 0.7, descriptionVi: 'Phóng vọt thẳng lên tầng mây với sóng xung kích' },
+  { id: 'HYPER_FLIGHT', nameVi: 'Siêu Phi Hành', hotkey: 'X', category: 'free_flight', cooldownSec: 0.3, descriptionVi: 'Bay tự do tốc độ cao định hướng chuẩn xác' },
+  { id: 'FLASH_BLINK', nameVi: 'Thuấn Di Tia Chớp', hotkey: 'P', category: 'teleport_dash', cooldownSec: 0.9, descriptionVi: 'Dịch chuyển lướt chớp 32m không xuyên tường' },
+  { id: 'METEOR_DIVE', nameVi: 'Thiên Thạch Giáng', hotkey: 'O', category: 'meteor_drop', cooldownSec: 1.4, descriptionVi: 'Bổ nhào từ trên cao nổ địa chấn diện rộng' },
+  { id: 'PHANTOM_LEAP', nameVi: 'Ảo Ảnh Đằng Không', hotkey: ',', category: 'parkour_master', cooldownSec: 0.7, descriptionVi: 'Bật nhảy vượt địa hình + vọt không trung' },
+  { id: 'SONIC_EVADE', nameVi: 'Siêu Âm Né Đòn', hotkey: 'Shift', category: 'lightning_dash', cooldownSec: 0.7, descriptionVi: 'Lướt sấm sét né đòn kèm tàn ảnh tốc độ' },
+  { id: 'TURBO_SLIDE', nameVi: 'Siêu Trượt Phản Lực', hotkey: 'Z', category: 'hyper_slide', cooldownSec: 0.6, descriptionVi: 'Trượt tốc độ cao xuyên địa hình dốc' },
+  { id: 'AERIAL_CONTROL', nameVi: 'Khống Chế Không Trung', hotkey: '.', category: 'hover_control', cooldownSec: 0.6, descriptionVi: 'Lơ lửng ổn định, đảo góc 3D & không chiến' },
+  { id: 'GODSPEED_CHARGE', nameVi: 'Thần Tốc Bộc Phát', hotkey: '0', category: 'god_movement', cooldownSec: 2.5, descriptionVi: 'Kích hoạt cực hạn thần tốc + hào quang vàng' },
 ];
 
 export interface MovementTargetHint {
@@ -370,8 +370,8 @@ export class MovementEngine {
         if (state.isFlying) {
           state.grounded = false;
           state.vy = Math.max(state.vy, skill.impulseUp * 1.28);
-          state.vx += dirX * 10;
-          state.vz += dirZ * 10;
+          state.vx += dirX * 13;
+          state.vz += dirZ * 13;
           state.spiralTimer = Math.max(state.spiralTimer, 0.72);
           state.spiralRadius = Math.max(state.spiralRadius, 2.8);
           state.spiralRpm = 0.75;
@@ -440,7 +440,7 @@ export class MovementEngine {
         }
         state.superSpeedTimer = Math.max(state.superSpeedTimer, 0.85);
         state.flightBurstTimer = Math.max(state.flightBurstTimer, 0.65);
-        const burstSpd = Math.max(38, skill.impulseForward * 1.15);
+        const burstSpd = Math.max(50, skill.impulseForward * 1.15);
         state.vx = dashDirX * burstSpd;
         state.vz = dashDirZ * burstSpd;
         state.vy = Math.max(state.vy, 5.2);
@@ -461,8 +461,8 @@ export class MovementEngine {
       }
       case 'slide': {
         state.slideTimer = skill.duration;
-        state.vx = dirX * Math.max(state.profile.slideSpeed, skill.impulseForward);
-        state.vz = dirZ * Math.max(state.profile.slideSpeed, skill.impulseForward);
+        state.vx = dirX * Math.max(state.profile.slideSpeed * 1.3, skill.impulseForward);
+        state.vz = dirZ * Math.max(state.profile.slideSpeed * 1.3, skill.impulseForward);
         this.vfx.spawnAfterimage(pos.x, pos.y, pos.z, yawRef.yaw, skill.vfxColorHex);
         this.vfx.spawnDebrisDust(pos.x, pos.y, pos.z, 2.6, 6);
         break;
@@ -635,8 +635,8 @@ export class MovementEngine {
         state.pursuitTimer = skill.duration;
         state.lockedTargetId = targetHint?.id || state.lockedTargetId;
         state.vy = Math.max(state.vy, skill.impulseUp);
-        state.vx += dirX * 14;
-        state.vz += dirZ * 14;
+        state.vx += dirX * 18.2;
+        state.vz += dirZ * 18.2;
         this.vfx.spawnShockwave(pos.x, pos.y + 0.2, pos.z, skill.vfxColorHex, 0.4, 5.2, 0.42);
         break;
       }
@@ -654,8 +654,8 @@ export class MovementEngine {
           );
         }
         const sideSign = Math.random() < 0.5 ? 1 : -1;
-        state.vx += dirX * 24 + -dirZ * sideSign * 9;
-        state.vz += dirZ * 24 + dirX * sideSign * 9;
+        state.vx += dirX * 31.2 + -dirZ * sideSign * 11.7;
+        state.vz += dirZ * 31.2 + dirX * sideSign * 11.7;
         state.vy = Math.max(state.vy, 3.8);
         this.vfx.spawnShockwave(pos.x, pos.y + 0.12, pos.z, skill.vfxColorHex, 0.3, 3.6, 0.32);
         break;
@@ -681,15 +681,15 @@ export class MovementEngine {
         const gy = this.terrain.getHeightAt(pos.x, pos.z);
         if (pos.y > gy + 2.2) {
           state.isFlying = true;
-          state.flightBurstTimer = Math.max(state.flightBurstTimer, 2.4);
+          state.flightBurstTimer = Math.max(state.flightBurstTimer, 6.0);
           state.grounded = false;
           state.vy = Math.max(state.vy, Math.min(skill.impulseUp, 9.5));
         } else {
           // Keep God Speed grounded by default so heroes blaze across land and water
           state.isFlying = false;
           state.flightBurstTimer = 0;
-          state.vx += dirX * 14;
-          state.vz += dirZ * 14;
+          state.vx += dirX * 18.2;
+          state.vz += dirZ * 18.2;
         }
         this.vfx.spawnElementalPillar(pos.x, pos.y, pos.z, skill.vfxColorHex, 2.2, 18, 0.9);
         this.vfx.spawnEnergyDome(pos.x, pos.y, pos.z, skill.vfxColorHex, 7.2, 0.75);
@@ -808,8 +808,8 @@ export class MovementEngine {
     const dirZ = Math.cos(yawRef.yaw);
     if (!wasFlying) {
       state.vy = Math.max(state.vy, 11.5);
-      state.vx += dirX * 22;
-      state.vz += dirZ * 22;
+      state.vx += dirX * 28.6;
+      state.vz += dirZ * 28.6;
       state.activeAnimOverride = 'fly';
       state.activeAnimOverrideTimer = 0.45;
       this.vfx.spawnShockwave(pos.x, pos.y + 0.2, pos.z, state.profile.accentColorHex, 0.3, 4.2, 0.34);
@@ -1192,13 +1192,26 @@ export class MovementEngine {
       let targetSpeed = 0;
       if (input.hasInput) {
         const pursuitBoost = state.pursuitActive ? (input.sprintHeld ? 1.24 : 1.12) : 1.0;
+        const moveSkillActive =
+          state.worldTravelTimer > 0 ||
+          state.superSpeedTimer > 0 ||
+          isGod ||
+          state.isFlying ||
+          state.flightBurstTimer > 0 ||
+          state.spiralTimer > 0 ||
+          state.waterRunTimer > 0 ||
+          state.wallRunTimer > 0 ||
+          state.slideTimer > 0 ||
+          state.pursuitActive;
+        const moveSkillSpeedBoost = moveSkillActive ? 1.3 : 1.0;
         if (state.worldTravelTimer > 0) targetSpeed = prof.superSpeed * 1.42;
         else if (state.isFlying) targetSpeed = prof.flightSpeed * (input.sprintHeld || state.superSpeedTimer > 0 ? 1.32 : 1.06);
         else if (state.superSpeedTimer > 0 || isGod) targetSpeed = prof.superSpeed * 1.08;
         else if (state.waterRunTimer > 0 || (state.isWaterRunning && prof.waterRunAlways)) targetSpeed = prof.waterSpeed;
         else if (input.sprintHeld) targetSpeed = prof.sprintSpeed;
         else targetSpeed = prof.baseWalkSpeed;
-        targetSpeed *= slowFactor * berserkBoost * slopeSpeedFactor * pursuitBoost * (skillScale * 0.25 + 0.75);
+        targetSpeed *=
+          slowFactor * berserkBoost * slopeSpeedFactor * pursuitBoost * moveSkillSpeedBoost * (skillScale * 0.25 + 0.75);
       }
 
       const desiredVx = input.hasInput ? input.moveX * targetSpeed : 0;

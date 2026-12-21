@@ -267,8 +267,14 @@ export interface OfflineExportCallbacks {
     w: number,
     h: number,
     totalFrames?: number,
+    includeHud?: boolean,
   ) => {
-    stepAndRenderFrame: (fixedDt: number, simTimeSec: number, frameIdx: number) => OfflineHudFrameData | null;
+    stepAndRenderFrame: (
+      fixedDt: number,
+      simTimeSec: number,
+      frameIdx: number,
+      includeHud?: boolean,
+    ) => OfflineHudFrameData | null;
     drainAudioCues: () => OfflineAudioCue[];
     drainDirectorAudioEvents?: () => RecordedDirectorAudioEvent[];
     drainBankSamples?: () => RecordedBankSample[];
@@ -291,7 +297,7 @@ export const DEFAULT_VIDEO_EXPORT_CONFIG: VideoExportConfig = {
   fps: 60,
   bitrateMbps: 16,
   audioMode: 'full_mix',
-  codec: 'auto',
+  codec: 'avc',
   container: 'mp4',
   exportMode: 'offline_webcodecs',
   clipDurationSec: 30,
@@ -306,7 +312,16 @@ export const RESOLUTION_DIMENSIONS: Record<VideoResolutionPreset, { w: number; h
   '8k': { w: 7680, h: 4320, label: '7680×4320 (8K UHD)' },
 };
 
-const CODEC_PRIORITY_MEDIA_RECORDER = [
+const CODEC_PRIORITY_MEDIA_RECORDER_AVC = [
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4;codecs=avc1,mp4a',
+  'video/webm;codecs=h264,opus',
+  'video/webm;codecs=vp9,opus',
+  'video/webm;codecs=vp8,opus',
+  'video/webm',
+];
+
+const CODEC_PRIORITY_MEDIA_RECORDER_WEBM = [
   'video/webm;codecs=vp9,opus',
   'video/webm;codecs=vp8,opus',
   'video/webm',
@@ -314,11 +329,15 @@ const CODEC_PRIORITY_MEDIA_RECORDER = [
   'video/mp4;codecs=avc1,mp4a',
 ];
 
-export function selectSupportedCodec(): { mimeType: string; ext: 'mp4' | 'webm' } {
+export function selectSupportedCodec(prefCodec: VideoCodecFamily = 'avc'): { mimeType: string; ext: 'mp4' | 'webm' } {
   if (typeof MediaRecorder === 'undefined') {
-    return { mimeType: 'video/webm', ext: 'webm' };
+    return { mimeType: 'video/mp4', ext: 'mp4' };
   }
-  for (const c of CODEC_PRIORITY_MEDIA_RECORDER) {
+  const list =
+    prefCodec === 'vp9' || prefCodec === 'vp8' || prefCodec === 'av1'
+      ? CODEC_PRIORITY_MEDIA_RECORDER_WEBM
+      : CODEC_PRIORITY_MEDIA_RECORDER_AVC;
+  for (const c of list) {
     try {
       if (MediaRecorder.isTypeSupported(c)) {
         return { mimeType: c, ext: c.startsWith('video/mp4') ? 'mp4' : 'webm' };
@@ -350,8 +369,17 @@ interface ResolvedWebCodecsVideo {
 }
 
 const WEBCODECS_CANDIDATES: Record<Exclude<VideoCodecFamily, 'auto'>, string[]> = {
-  // H.264 descending from Level 6.2 down to Level 3.1
-  avc: ['avc1.64003E', 'avc1.640034', 'avc1.640033', 'avc1.64002A', 'avc1.4D402A', 'avc1.4D401F', 'avc1.42E01F'],
+  // H.264 descending from Level 6.2 down to Baseline Level 3.0 (prefer hardware GPU NVENC/QSV/VCE/VideoToolbox)
+  avc: [
+    'avc1.64003E',
+    'avc1.640034',
+    'avc1.640033',
+    'avc1.64002A',
+    'avc1.4D402A',
+    'avc1.4D401F',
+    'avc1.42E01F',
+    'avc1.42001E',
+  ],
   hevc: ['hvc1.1.6.L183.B0', 'hev1.1.6.L153.B0', 'hvc1.1.6.L150.90', 'hvc1.1.6.L123.B0'],
   av1: ['av01.0.16M.08', 'av01.0.12M.08', 'av01.0.09M.08', 'av01.0.05M.08'],
   vp9: ['vp09.00.61.08', 'vp09.00.51.08', 'vp09.00.41.08', 'vp09.00.31.08'],
@@ -2504,19 +2532,27 @@ export class VideoExportEngine {
       return;
     }
 
-    // 0A. Preload & decode the real /AUDIO/ SFX/music sample bank into RAM BEFORE rendering OfflineAudioContext
-    if (this.config.audioMode !== 'silent') {
-      this.offlinePhaseLabel = 'Đang nạp trước kho âm thanh game (/AUDIO/) vào RAM...';
+    // 0A. Preload & decode /AUDIO/ SFX/music bank into RAM cache only when audio mode needs SFX/music
+    const needsSfxMusicBank =
+      this.config.audioMode === 'full_mix' || this.config.audioMode === 'sfx_music_only';
+    if (needsSfxMusicBank) {
+      this.offlinePhaseLabel = 'Đang kiểm tra bộ nhớ đệm kho âm thanh (/AUDIO/)...';
       opts.onProgress?.(this.getStatus(opts.director));
       try {
         const decodeCtx = opts.director.mixer.ensureContext() || (typeof AudioContext !== 'undefined' ? new AudioContext() : null);
         if (decodeCtx) {
-          await opts.director.mixer.assetBank.preloadAllForExport(decodeCtx, (loaded, total) => {
-            if (loaded % 20 === 0 || loaded === total) {
-              this.offlinePhaseLabel = `Đang giải mã âm thanh game (${loaded}/${total})...`;
+          const cachedCount = await opts.director.mixer.assetBank.preloadAllForExport(decodeCtx, (loaded, total) => {
+            if (loaded === total) {
+              this.offlinePhaseLabel = `Kho âm thanh đã sẵn sàng trong cache (${loaded} mẫu)...`;
+              opts.onProgress?.(this.getStatus(opts.director));
+            } else if (loaded % 20 === 0) {
+              this.offlinePhaseLabel = `Đang nạp cache âm thanh game (${loaded}/${total})...`;
               opts.onProgress?.(this.getStatus(opts.director));
             }
           });
+          if (cachedCount > 0) {
+            this.offlinePhaseLabel = `Đã nạp sẵn ${cachedCount} mẫu âm thanh từ cache!`;
+          }
         }
       } catch {
         // Non-fatal: synth layers continue cleanly
@@ -2600,9 +2636,11 @@ export class VideoExportEngine {
     let opfsSession: { fileHandle: FileSystemFileHandle; writable: FileSystemWritableFileStream } | null = null;
 
     try {
-      const compCtx = this.getOrCreateCompositionCanvas(dim.w, dim.h);
-      const compCanvas = this.offlineCanvas!;
-      pipelineSession = opts.prepareOfflineFramePipeline!(dim.w, dim.h, totalFrames);
+      pipelineSession = opts.prepareOfflineFramePipeline!(dim.w, dim.h, totalFrames, this.config.includeHud);
+      const canZeroCopyGpu =
+        !this.config.includeHud && opts.canvas.width === dim.w && opts.canvas.height === dim.h;
+      const compCtx = canZeroCopyGpu ? null : this.getOrCreateCompositionCanvas(dim.w, dim.h);
+      const compCanvas = canZeroCopyGpu ? null : this.offlineCanvas!;
 
       const ext = useContainer;
       const exportStamp = Date.now();
@@ -2725,7 +2763,8 @@ export class VideoExportEngine {
 
       const fixedDt = 1 / fps;
       const keyFrameInterval = Math.max(1, Math.round(fps));
-      this.offlinePhaseLabel = `Đang kết xuất Offline ${dim.label} @ ${fps} FPS${opfsSession ? ' (OPFS)' : ''}...`;
+      const zeroCopyTag = canZeroCopyGpu ? ' · Zero-Copy GPU' : '';
+      this.offlinePhaseLabel = `Đang kết xuất Offline ${dim.label} @ ${fps} FPS · ${activeVideo.family.toUpperCase()}${zeroCopyTag}${opfsSession ? ' (OPFS)' : ''}...`;
 
       let renderedFrames = 0;
       let lastYieldMs = performance.now();
@@ -2746,23 +2785,29 @@ export class VideoExportEngine {
         if (this.offlineStopRequested || encoderFailure) break;
 
         const simTimeSec = i * fixedDt;
-        const hudData = pipelineSession.stepAndRenderFrame(fixedDt, simTimeSec, i);
+        const hudData = pipelineSession.stepAndRenderFrame(fixedDt, simTimeSec, i, this.config.includeHud);
 
-        // 1. Crisp 1:1 WebGL blit (disable smoothing when dimensions match exactly)
-        const isOneToOne = opts.canvas.width === dim.w && opts.canvas.height === dim.h;
-        compCtx.imageSmoothingEnabled = !isOneToOne;
-        compCtx.drawImage(opts.canvas, 0, 0, dim.w, dim.h);
-
-        // 2. Full Live-Game HUD Canvas 2D overlay (zero ctx.filter / shadowBlur)
-        if (this.config.includeHud && hudData) {
-          this.drawOfflineHudOverlay(compCtx, dim.w, dim.h, hudData, activeVideo.family.toUpperCase());
-        }
-
-        // 3. Exact integer microsecond timestamp & drift-free duration = nextTimestamp - timestamp
+        // Exact integer microsecond timestamp & drift-free duration = nextTimestamp - timestamp
         const timestampUs = Math.round((i * 1_000_000) / fps);
         const nextTimestampUs = Math.round(((i + 1) * 1_000_000) / fps);
         const frameDurUs = Math.max(1, nextTimestampUs - timestampUs);
-        const frame = new VideoFrame(compCanvas, {
+
+        let frameSource: CanvasImageSource = opts.canvas;
+        if (!canZeroCopyGpu && compCtx && compCanvas) {
+          // 1. Crisp 1:1 WebGL blit (disable smoothing when dimensions match exactly)
+          const isOneToOne = opts.canvas.width === dim.w && opts.canvas.height === dim.h;
+          compCtx.imageSmoothingEnabled = !isOneToOne;
+          compCtx.drawImage(opts.canvas, 0, 0, dim.w, dim.h);
+
+          // 2. Full Live-Game HUD Canvas 2D overlay (zero ctx.filter / shadowBlur)
+          if (this.config.includeHud && hudData) {
+            this.drawOfflineHudOverlay(compCtx, dim.w, dim.h, hudData, activeVideo.family.toUpperCase());
+          }
+          frameSource = compCanvas;
+        }
+
+        // 3. Direct GPU VideoFrame (zero Canvas 2D copy when canZeroCopyGpu is active)
+        const frame = new VideoFrame(frameSource, {
           timestamp: timestampUs,
           duration: frameDurUs,
         });
@@ -2801,6 +2846,23 @@ export class VideoExportEngine {
       videoEncoder.removeEventListener('dequeue', notifyDequeue);
       videoEncoder.close();
       videoEncoder = null;
+
+      // Ensure any real bankSamples triggered during the clip that aren't in RAM yet get decoded from cache before audio mix
+      if (bankSamples.length > 0 && needsSfxMusicBank) {
+        try {
+          const decodeCtx =
+            opts.director.mixer.ensureContext() || (typeof AudioContext !== 'undefined' ? new AudioContext() : null);
+          if (decodeCtx) {
+            await opts.director.mixer.assetBank.preloadSpecificIds(
+              decodeCtx,
+              bankSamples.map((b) => b.assetId),
+              1800,
+            );
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
 
       // Auto-synthesize timestamped commentary from telemetry when needed or to extend default intro script for longer clips
       const wantsVoiceCommentary =
@@ -3128,7 +3190,7 @@ export class VideoExportEngine {
 
       const combined = new MediaStream(tracks);
       this.combinedStream = combined;
-      this.codecInfo = selectSupportedCodec();
+      this.codecInfo = selectSupportedCodec(this.config.codec);
       this.chunks = [];
       this.byteCount = 0;
 
@@ -3283,7 +3345,7 @@ export class VideoExportEngine {
     canvas: HTMLCanvasElement | null,
     director: AudioDirector,
   ): Promise<AvSyncProbeReport> {
-    const codec = selectSupportedCodec();
+    const codec = selectSupportedCodec(this.config.codec);
     const notes: string[] = [];
     const wcSupported = isWebCodecsSupported();
 

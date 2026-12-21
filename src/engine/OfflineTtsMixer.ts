@@ -120,6 +120,39 @@ export async function fetchTtsBackendStatus(): Promise<TtsBackendStatus> {
   }
 }
 
+interface CachedTtsEntry {
+  audioBuffer: AudioBuffer;
+  byteLength: number;
+  providerUsed: string;
+  voiceUsed: string;
+}
+
+const ttsMemoryCache = new Map<string, CachedTtsEntry>();
+const TTS_MEMORY_CACHE_MAX = 120;
+const TTS_PERSISTENT_CACHE_NAME = 'omega-tts-offline-v1';
+
+function buildTtsCacheKey(config: OfflineTtsConfig, text: string): string {
+  const rateStr = (Number.isFinite(config.rate) ? config.rate : 1.0).toFixed(2);
+  const styleStr = config.provider === 'edge' ? '' : (config.stylePrompt || '').trim();
+  return `${config.provider}|${config.voice}|${rateStr}|${styleStr}|${text.trim()}`;
+}
+
+async function hashCacheKeyToUrl(key: string): Promise<string> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const data = new TextEncoder().encode(key);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      const hex = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      return `https://omega-tts.cache/v1/${hex}`;
+    }
+  } catch {
+    // Fall back to deterministic encoded URI
+  }
+  return `https://omega-tts.cache/v1/${encodeURIComponent(key).slice(0, 180)}`;
+}
+
 export async function synthesizeTtsSegmentsOffline(
   config: OfflineTtsConfig,
   onProgress?: (completed: number, total: number, currentLine: string) => void,
@@ -147,11 +180,72 @@ export async function synthesizeTtsSegmentsOffline(
   let providerSummary: string = config.provider;
   let firstError: Error | null = null;
 
+  const rememberTtsCache = (key: string, entry: CachedTtsEntry) => {
+    if (ttsMemoryCache.has(key)) {
+      ttsMemoryCache.delete(key);
+    } else if (ttsMemoryCache.size >= TTS_MEMORY_CACHE_MAX) {
+      const oldest = ttsMemoryCache.keys().next().value;
+      if (oldest) ttsMemoryCache.delete(oldest);
+    }
+    ttsMemoryCache.set(key, entry);
+  };
+
   const fetchOne = async (idx: number) => {
     const item = lines[idx];
+    const cacheKey = buildTtsCacheKey(config, item.text);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? window.setTimeout(() => ctrl.abort(), perLineTimeoutMs) : null;
     try {
+      // 1. Instant RAM cache hit (0ms)
+      const memHit = ttsMemoryCache.get(cacheKey);
+      if (memHit) {
+        rememberTtsCache(cacheKey, memHit);
+        providerSummary = memHit.providerUsed;
+        totalBytes += memHit.byteLength;
+        totalSpeechSec += memHit.audioBuffer.duration;
+        ordered[idx] = {
+          text: item.text,
+          requestedStartSec: item.requestedStartSec,
+          audioBuffer: memHit.audioBuffer,
+          byteLength: memHit.byteLength,
+          providerUsed: `${memHit.providerUsed} (cache)`,
+          voiceUsed: memHit.voiceUsed,
+        };
+        return;
+      }
+
+      // 2. Persistent browser CacheStorage hit (0ms network, local decode)
+      const cacheUrl = await hashCacheKeyToUrl(cacheKey);
+      if (typeof caches !== 'undefined') {
+        try {
+          const store = await caches.open(TTS_PERSISTENT_CACHE_NAME);
+          const stored = await store.match(cacheUrl);
+          if (stored && stored.ok) {
+            const arr = await stored.arrayBuffer();
+            if (arr.byteLength > 0) {
+              const audioBuffer = await decodeCtx.decodeAudioData(arr.slice(0));
+              const providerUsed = stored.headers.get('X-TTS-Provider') || config.provider;
+              const voiceUsed = stored.headers.get('X-TTS-Voice') || config.voice;
+              rememberTtsCache(cacheKey, { audioBuffer, byteLength: arr.byteLength, providerUsed, voiceUsed });
+              providerSummary = providerUsed;
+              totalBytes += arr.byteLength;
+              totalSpeechSec += audioBuffer.duration;
+              ordered[idx] = {
+                text: item.text,
+                requestedStartSec: item.requestedStartSec,
+                audioBuffer,
+                byteLength: arr.byteLength,
+                providerUsed: `${providerUsed} (disk-cache)`,
+                voiceUsed,
+              };
+              return;
+            }
+          }
+        } catch {
+          // Ignore CacheStorage read errors and fall through to /api/tts
+        }
+      }
+
       const response = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -181,9 +275,29 @@ export async function synthesizeTtsSegmentsOffline(
         throw new Error('Dịch vụ TTS trả về dữ liệu âm thanh rỗng.');
       }
 
-      const audioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
       const providerUsed = response.headers.get('X-TTS-Provider') || config.provider;
       const voiceUsed = response.headers.get('X-TTS-Voice') || config.voice;
+
+      if (typeof caches !== 'undefined') {
+        caches
+          .open(TTS_PERSISTENT_CACHE_NAME)
+          .then((store) =>
+            store.put(
+              cacheUrl,
+              new Response(arrayBuf.slice(0), {
+                headers: {
+                  'Content-Type': response.headers.get('Content-Type') || 'audio/mpeg',
+                  'X-TTS-Provider': providerUsed,
+                  'X-TTS-Voice': voiceUsed,
+                },
+              }),
+            ),
+          )
+          .catch(() => {});
+      }
+
+      const audioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
+      rememberTtsCache(cacheKey, { audioBuffer, byteLength: arrayBuf.byteLength, providerUsed, voiceUsed });
 
       providerSummary = providerUsed;
       totalBytes += arrayBuf.byteLength;
