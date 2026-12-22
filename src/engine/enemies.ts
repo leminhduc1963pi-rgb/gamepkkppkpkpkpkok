@@ -185,15 +185,14 @@ export class EnemyManager {
     ];
     wraithSpawns.forEach(([x, z], idx) => this.createWraith(`wraith-${idx}`, x, z));
 
-    // 4. Strictly 2 Giant Bosses with 180-second (3-minute) interval:
-    // Boss #1 anchors Obsidian Boss Coliseum (matching gitgameproo-888-pk) and roams continent-wide;
-    // Boss #2 descends strictly 180s later near Crystal Bridge!
+    // 4. Spawn 2 Giant Bosses immediately right at match start!
     this.boss2ScheduledId = 'boss-012';
-    this.boss2SpawnDelaySec = 180;
-    this.boss2CountdownSec = 180;
-    this.boss2Spawned = false;
+    this.boss2SpawnDelaySec = 0;
+    this.boss2CountdownSec = 0;
+    this.boss2Spawned = true;
     this.matchElapsedSec = 0;
-    this.spawnLegendaryBoss('boss-001', ARENA_CENTER.x, ARENA_CENTER.y, false);
+    this.spawnLegendaryBoss('boss-001', ARENA_CENTER.x - 18, ARENA_CENTER.y, false);
+    this.spawnLegendaryBoss('boss-012', ARENA_CENTER.x + 22, ARENA_CENTER.y - 24, false);
   }
 
   public getBossScheduleState() {
@@ -234,8 +233,10 @@ export class EnemyManager {
     this.vfx.spawnShockwave(x, y, z, parseInt(bossDef.coreColor.replace('#', ''), 16) || 0xf59e0b, 1.5, 18, 0.85);
     this.vfx.spawnBurst(x, y + 3.0, z, parseInt(bossDef.coreColor.replace('#', ''), 16) || 0xf59e0b, 38, 12, 1.6);
 
+    const baseId = `active-${bossDef.id}`;
+    const idTaken = this.enemies.some((e) => e.id === baseId);
     const entity: EnemyEntity = {
-      id: `active-${bossDef.id}`,
+      id: idTaken ? `${baseId}-${Math.floor(Math.random() * 100000)}` : baseId,
       kind: 'boss',
       name: `${bossDef.name} — ${bossDef.title}`,
       root: bossRig.root,
@@ -653,41 +654,18 @@ export class EnemyManager {
       }
     }
 
-    if (enemy.kind === 'boss' && ENGINE_TUNING_100.bossPhysicsEnabled) {
-      const heavyHit = effectiveCrit || effectiveAmt >= enemy.maxHp * ENGINE_TUNING_100.bossStaggerThresholdRatio;
-      let headBroken = false;
-      if (hitZone === 'head') {
-        enemy.headStagger = (enemy.headStagger ?? 0) + (effectiveCrit ? 28 : 16);
-        if (enemy.headStagger >= 65) {
-          enemy.headStagger = 0;
-          headBroken = true;
-        }
-      }
-      const superKnockdown =
-        (headBroken || (isCrit && effectiveAmt >= enemy.maxHp * 0.085)) &&
-        (this.bossKnockdownImmunity.get(enemy) ?? 0) <= 0 &&
-        enemy.state !== 'windup';
-      if (superKnockdown) {
-        enemy.velY = Math.max(enemy.velY ?? 0, (ENGINE_TUNING_100.bossCritLaunchVy * 0.95) / Math.sqrt(effectiveMass));
-        enemy.knockdownTimer = 0.38;
-        enemy.getUpTimer = 0;
-        enemy.bossAnimState = 'knockdown';
-        this.bossKnockdownImmunity.set(enemy, 7.5);
-      } else if (effectiveCrit && (enemy.velY ?? 0) <= 0.1 && (this.bossKnockdownImmunity.get(enemy) ?? 0) <= 0) {
-        enemy.velY = Math.max(enemy.velY ?? 0, ENGINE_TUNING_100.bossCritLaunchVy / Math.sqrt(effectiveMass));
-      } else if (heavyHit && (enemy.velY ?? 0) <= 0.1) {
-        enemy.velY = Math.max(enemy.velY ?? 0, (ENGINE_TUNING_100.bossHeavyLaunchVy * 0.75) / Math.sqrt(effectiveMass));
-      }
-      enemy.hitReactionTimer = effectiveCrit ? 0.3 : heavyHit ? 0.2 : 0.12;
-
+    if (enemy.kind === 'boss') {
+      // Giant Bosses are completely immune to stun/knockdown freeze locks so focus-fire never pins them down
+      enemy.stunTimer = 0;
+      enemy.knockdownTimer = 0;
+      enemy.getUpTimer = 0;
+      enemy.hitReactionTimer = 0;
       if (enemy.bossRig) {
-        const pitchImp = (hitZone === 'head' ? -4.2 : effectiveCrit ? -3.6 : heavyHit ? -2.2 : -1.4) / Math.sqrt(effectiveMass);
-        const rollImp = (Math.random() - 0.5) * (effectiveCrit ? 3.2 : 1.8);
-        const yawImp = (Math.random() - 0.5) * (effectiveCrit ? 2.4 : 1.2);
+        const heavyHit = effectiveCrit || effectiveAmt >= enemy.maxHp * ENGINE_TUNING_100.bossStaggerThresholdRatio;
+        const pitchImp = (hitZone === 'head' ? -1.4 : heavyHit ? -0.9 : -0.45) / Math.sqrt(effectiveMass);
+        const rollImp = (Math.random() - 0.5) * (effectiveCrit ? 1.1 : 0.6);
+        const yawImp = (Math.random() - 0.5) * (effectiveCrit ? 0.8 : 0.4);
         enemy.bossRig.triggerHitImpulse(pitchImp, rollImp, yawImp);
-        if (heavyHit && enemy.state !== 'windup' && !superKnockdown) {
-          enemy.bossAnimState = effectiveCrit ? 'stagger' : 'hit_reaction';
-        }
       }
       this.vfx.spawnDebrisDust(enemy.pos.x, enemy.pos.y, enemy.pos.z, effectiveCrit ? 4.5 : 2.6, effectiveCrit ? 10 : 5);
     } else if (effectiveCrit) {
@@ -752,7 +730,7 @@ export class EnemyManager {
       enemy.state = 'dead';
       enemy.bossAnimState = 'death';
       enemy.deathAnimTimer = enemy.kind === 'boss' ? 1.8 : 0.6;
-      enemy.respawnTimer = enemy.kind === 'boss' ? 99999 : 24;
+      enemy.respawnTimer = enemy.kind === 'boss' ? 30.0 : 24;
       enemy.isFlying = false;
       this.vfx.spawnShockwave(
         enemy.pos.x,
@@ -1028,7 +1006,17 @@ export class EnemyManager {
           }
           if (allowBossAutoRespawn) {
             e.respawnTimer -= dt;
-            if (e.respawnTimer <= 0) this.respawnEnemy(e);
+            if (e.respawnTimer <= 0) {
+              const spawnX = e.spawnPos.x;
+              const spawnZ = e.spawnPos.z;
+              this.group.remove(e.root);
+              e.bossRig?.dispose();
+              this.enemies.splice(i, 1);
+              i--;
+              const randBoss = BOSS_DATABASE[Math.floor(Math.random() * BOSS_DATABASE.length)];
+              const freshBoss = this.spawnLegendaryBoss(randBoss.id, spawnX, spawnZ, false);
+              cb.onSecondBossSpawn?.(freshBoss);
+            }
           }
           continue;
         }
@@ -1048,7 +1036,12 @@ export class EnemyManager {
       if ((e.guardTimer ?? 0) > 0) e.guardTimer = Math.max(0, (e.guardTimer ?? 0) - dt);
       if ((e.guardCooldown ?? 0) > 0) e.guardCooldown = Math.max(0, (e.guardCooldown ?? 0) - dt);
 
-      if (e.stunTimer > 0) {
+      if (e.kind === 'boss') {
+        e.stunTimer = 0;
+        e.knockdownTimer = 0;
+        e.getUpTimer = 0;
+        e.bodyGroup.rotation.z = THREE.MathUtils.damp(e.bodyGroup.rotation.z, 0, 12, dt);
+      } else if (e.stunTimer > 0) {
         e.stunTimer -= dt;
         e.bodyGroup.rotation.z = Math.sin(elapsed * 28) * 0.08;
         continue;
@@ -1071,20 +1064,12 @@ export class EnemyManager {
         e.hitReactionTimer = Math.max(0, e.hitReactionTimer - dt);
       }
 
-      // Boss Knockdown -> Get-Up recovery sequence
+      // Boss knockdown/get-up lock removed so Bosses stay relentlessly active
       if (e.kind === 'boss') {
+        e.knockdownTimer = 0;
+        e.getUpTimer = 0;
         const kdImm = this.bossKnockdownImmunity.get(e) ?? 0;
         if (kdImm > 0) this.bossKnockdownImmunity.set(e, Math.max(0, kdImm - dt));
-        if ((e.knockdownTimer ?? 0) > 0) {
-          e.knockdownTimer = Math.max(0, (e.knockdownTimer ?? 0) - dt);
-          e.bossAnimState = 'knockdown';
-          if (e.knockdownTimer === 0) {
-            e.getUpTimer = 0.28;
-          }
-        } else if ((e.getUpTimer ?? 0) > 0) {
-          e.getUpTimer = Math.max(0, (e.getUpTimer ?? 0) - dt);
-          e.bossAnimState = 'get_up';
-        }
       }
 
       // Apply knockback decay + FULL-MAP arena boundary slide
@@ -1170,9 +1155,7 @@ export class EnemyManager {
         e.state = 'patrol';
       }
 
-      if (e.kind === 'boss' && ((e.knockdownTimer ?? 0) > 0 || (e.getUpTimer ?? 0) > 0)) {
-        // Boss pauses pursuit/attacks briefly while downed or getting back up
-      } else if (e.state === 'patrol') {
+      if (e.state === 'patrol') {
         e.bossAnimState = e.kind === 'boss' ? 'run' : 'idle';
         const patrolAngle = elapsed * (e.kind === 'boss' ? 0.25 : 0.45) + i * 1.8;
         const patrolRad = e.kind === 'boss' ? 240 : 52;
@@ -1382,10 +1365,10 @@ export class EnemyManager {
               this.vfx.spawnTelegraph(targetPos.x, targetPos.y, targetPos.z, chosen.radius * 0.72, e.stateTimer, chosen.colorHex);
             }
           }
-        } else if (distToPlayer <= e.attackRange && Math.abs(targetPos.y - e.pos.y) < 12.0) {
+        } else if (distToPlayer <= e.attackRange && Math.abs(targetPos.y - e.pos.y) < 36.0) {
           if (e.attackCooldown <= 0) {
             e.state = 'windup';
-            e.stateTimer = e.kind === 'wolf' ? 0.32 : e.kind === 'boss' ? 0.44 : 0.44;
+            e.stateTimer = e.kind === 'wolf' ? 0.30 : e.kind === 'boss' ? 0.34 : 0.42;
             e.pendingSkill = 'cleave';
             e.pendingSkillMeta = undefined;
             e.pendingTarget.copy(targetPos);
@@ -1440,6 +1423,13 @@ export class EnemyManager {
         const windupTurnGuard = e.kind === 'boss' ? Math.max(6.8, e.radius * 1.15) : 2.4;
         if (distToPlayer > windupTurnGuard) {
           this.steerBossYaw(e, Math.atan2(dx, dz), dt, bossMaxTurnRate * 1.25);
+        }
+        // Colossal Boss surges forward even during windup so heroes can't effortlessly kite it
+        if (e.kind === 'boss' && distToPlayer > 5.2) {
+          const dirX = dx / Math.max(0.01, distToPlayer);
+          const dirZ = dz / Math.max(0.01, distToPlayer);
+          e.pos.x += dirX * e.moveSpeed * 0.85 * dt;
+          e.pos.z += dirZ * e.moveSpeed * 0.85 * dt;
         }
         if (e.weaponPivot) {
           e.weaponPivot.rotation.x = THREE.MathUtils.damp(e.weaponPivot.rotation.x, -1.35, 10, dt);
@@ -1657,11 +1647,28 @@ export class EnemyManager {
               );
             }
           } else {
-            if (distToPlayer <= e.attackRange + 4.2) {
+            if (e.kind === 'boss') {
+              const bossTilts = [0.18, -1.18, 1.18, 0.68, -0.72, Math.PI * 0.45];
+              const tiltZ = bossTilts[Math.floor(elapsed * 2.5 + i) % bossTilts.length];
+              this.vfx.spawnSlashArc(
+                e.pos.x + Math.sin(e.yaw) * 4.5,
+                e.pos.y + Math.max(2.5, Math.min(18, targetPos.y - e.pos.y + 1.5)),
+                e.pos.z + Math.cos(e.yaw) * 4.5,
+                e.yaw,
+                tiltZ,
+                skColor,
+                5.4,
+                16.5,
+                26,
+                0.52,
+              );
+              this.vfx.spawnShockwave(e.pos.x + Math.sin(e.yaw) * 5.0, e.pos.y + 0.5, e.pos.z + Math.cos(e.yaw) * 5.0, skColor, 1.5, 13.5, 0.42);
+            }
+            if (distToPlayer <= e.attackRange + 5.0) {
               this.tmpVec.set(dx, 0, dz).normalize();
               dealHitToTarget(targetId, dmg, this.tmpVec, e.kind === 'boss');
               if (e.kind === 'boss') {
-                applyAoeToTargets(e.pos.x + Math.sin(e.yaw) * 4.5, e.pos.z + Math.cos(e.yaw) * 4.5, e.attackRange * 0.85, Math.round(dmg * 0.75), true, dx, dz);
+                applyAoeToTargets(e.pos.x + Math.sin(e.yaw) * 5.0, e.pos.z + Math.cos(e.yaw) * 5.0, Math.max(12, e.attackRange * 0.95), Math.round(dmg * 0.8), true, dx, dz);
               }
             }
           }
@@ -1673,8 +1680,8 @@ export class EnemyManager {
         }
         if (e.stateTimer <= 0) {
           e.state = 'recover';
-          e.stateTimer = e.kind === 'boss' ? 0.38 : 0.36;
-          e.attackCooldown = e.kind === 'wolf' ? 0.85 : e.kind === 'boss' ? (e.phase === 3 ? 0.65 : 0.88) : 1.2;
+          e.stateTimer = e.kind === 'boss' ? 0.24 : 0.34;
+          e.attackCooldown = e.kind === 'wolf' ? 0.85 : e.kind === 'boss' ? (e.phase === 3 ? 0.42 : 0.56) : 1.2;
         }
       } else if (e.state === 'recover') {
         e.stateTimer -= dt;

@@ -3490,7 +3490,7 @@ function build1000Bosses(): BossDefinition[] {
 
     const tierScale = 1 + tier * 0.24 + (idx % 7) * 0.03;
     // Tens of billions Boss HP (~46B+) for ~3-minute group battles + multi-million Boss strikes
-    const hp = Math.round(seed.hpBase * 2_400_000 * tierScale);
+    const hp = Math.round(seed.hpBase * 24_000_000 * tierScale);
     const atk = Math.round(seed.atkBase * 1_650_000 * (1 + tier * 0.14 + (idx % 4) * 0.03));
     const def = Math.round(seed.defBase * (1 + tier * 0.08));
     const speed = Number(Math.max(10.8, seed.speedBase * 1.65 + tier * 0.25).toFixed(1));

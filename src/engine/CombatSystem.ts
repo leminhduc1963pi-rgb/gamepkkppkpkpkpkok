@@ -671,47 +671,57 @@ export class CombatSystem {
         : f.pos.y + 1.45;
     const col = wp.trailColorHex || move.colorHex;
 
-    // 1. Visual Slash / Sparks / Shockwaves synced at exact weapon swing apex
+    // 1. Visual Slash / Sparks / Shockwaves synced at exact +50% weapon tip swing apex & diverse angles
+    const tipWorld = f.rig.getWeaponTipWorld(new THREE.Vector3());
+    const tipArcRadius = Math.max(
+      wp.reachMeters,
+      Math.hypot(tipWorld.x - f.pos.x, tipWorld.z - f.pos.z) + 1.25,
+    );
+    const arcAngles = [0.22, -1.28, 1.28, 0.72, -0.78, Math.PI * 0.48];
+    const variedTilt =
+      customTilt ?? arcAngles[(f.combatMoveComboStep + f.combatMoveMultiHitCount + (f.charDef.index % 3)) % arcAngles.length];
+
     if (
       move.id === 'spin_attack' ||
       move.id === 'multi_dir_attack' ||
       move.id === 'ultimate_movement_combo'
     ) {
-      this.vfx.spawnSlashArc(f.pos.x, f.pos.y + 0.2, f.pos.z, f.yaw, 0.12, col, wp.trailWidth * 1.15, reach * 1.18, 18, 0.42);
-      this.vfx.spawnSlashArc(f.pos.x, f.pos.y + 0.45, f.pos.z, f.yaw + Math.PI, -0.18, 0xffffff, wp.trailWidth * 0.85, reach, 20, 0.36);
-      this.vfx.spawnShockwave(f.pos.x, f.pos.y, f.pos.z, col, 0.5, reach * 1.25, 0.38);
+      this.vfx.spawnSlashArc(f.pos.x, f.pos.y + 0.35, f.pos.z, f.yaw, 0.14, col, wp.trailWidth * 1.22, Math.max(reach, tipArcRadius) * 1.08, 22, 0.44);
+      this.vfx.spawnSlashArc(f.pos.x, f.pos.y + 0.55, f.pos.z, f.yaw + Math.PI, -0.26, 0xffffff, wp.trailWidth * 0.92, tipArcRadius, 22, 0.38);
+      this.vfx.spawnShockwave(f.pos.x, f.pos.y, f.pos.z, col, 0.5, reach * 1.2, 0.38);
     } else if (move.id === 'overhead_flurry_5') {
-      const tilt = customTilt ?? ((f.combatMoveMultiHitCount % 2 === 0 ? 1 : -1) * 0.16);
+      const tilt = customTilt ?? (f.combatMoveMultiHitCount % 2 === 0 ? 1.48 : -1.48) + (f.combatMoveMultiHitCount - 2) * 0.12;
       this.vfx.spawnSlashArc(
         f.pos.x,
-        f.pos.y + 0.55,
-        f.pos.z,
-        f.yaw,
-        tilt + Math.PI * 0.45,
-        col,
-        wp.trailWidth * 1.15,
-        Math.max(3.6, wp.reachMeters * 1.22),
-        14,
-        0.24,
-      );
-      this.vfx.spawnShockwave(hitCenterX, hitCenterY + 0.15, hitCenterZ, 0xef4444, 0.35, 3.2, 0.24);
-    } else if (move.id === 'dual_side_sweep' || f.combatMoveAnim === 'sweep_right' || f.combatMoveAnim === 'sweep_left') {
-      const tilt = customTilt ?? (f.combatMoveAnim === 'sweep_left' ? -1.32 : 1.32);
-      this.vfx.spawnSlashArc(
-        f.pos.x,
-        f.pos.y + 0.35,
+        f.pos.y + 0.65,
         f.pos.z,
         f.yaw,
         tilt,
         col,
-        wp.trailWidth * 1.25,
-        Math.max(4.0, wp.reachMeters * 1.35),
+        wp.trailWidth * 1.22,
+        tipArcRadius * 1.06,
         18,
-        0.34,
+        0.28,
+      );
+      this.vfx.spawnShockwave(hitCenterX, hitCenterY + 0.15, hitCenterZ, 0xef4444, 0.35, 3.6, 0.24);
+    } else if (move.id === 'dual_side_sweep' || f.combatMoveAnim === 'sweep_right' || f.combatMoveAnim === 'sweep_left') {
+      const tilt = customTilt ?? (f.combatMoveAnim === 'sweep_left' ? -1.42 : 1.42);
+      this.vfx.spawnSlashArc(
+        f.pos.x,
+        f.pos.y + 0.45,
+        f.pos.z,
+        f.yaw,
+        tilt,
+        col,
+        wp.trailWidth * 1.3,
+        tipArcRadius * 1.1,
+        22,
+        0.38,
       );
     } else if (move.id === 'dive_attack' || move.id === 'ground_slam' || move.id === 'head_stomp') {
       const gy = move.id === 'head_stomp' ? f.pos.y : this.terrain.getHeightAt(hitCenterX, hitCenterZ);
       this.vfx.spawnShockwave(hitCenterX, gy, hitCenterZ, col, 0.5, reach * 1.2, 0.48);
+      this.vfx.spawnSlashArc(f.pos.x, f.pos.y + 0.65, f.pos.z, f.yaw, Math.PI * 0.46, col, wp.trailWidth * 1.28, tipArcRadius * 1.06, 20, 0.36);
       if (move.id !== 'head_stomp') {
         this.vfx.spawnGroundCrack(hitCenterX, gy, hitCenterZ, reach * 0.85, move.id === 'dive_attack');
       } else {
@@ -720,18 +730,17 @@ export class CombatSystem {
       this.vfx.spawnDebrisDust(hitCenterX, gy, hitCenterZ, reach * 0.7, 10);
       if (f.isPlayer) this.callbacks.onShake(0.32, 0.25);
     } else {
-      const tilt = customTilt ?? (f.combatMoveComboStep % 2 === 0 ? -1 : 1) * 0.58;
       this.vfx.spawnSlashArc(
         f.pos.x,
-        f.pos.y + 0.2,
+        f.pos.y + 0.42,
         f.pos.z,
         f.yaw,
-        tilt,
+        variedTilt,
         col,
-        wp.trailWidth,
-        Math.max(3.4, wp.reachMeters * 1.2),
-        16,
-        0.32,
+        wp.trailWidth * 1.12,
+        tipArcRadius * 1.04,
+        20,
+        0.35,
       );
     }
 

@@ -1303,21 +1303,48 @@ export function createBossRig(
       }
     }
 
-    // Weapon / Heavy Strike Swing
+    // Weapon / Heavy Multi-Directional Strike Swing
     if (weaponPivot) {
-      const targetWRot =
-        animState === 'heavy_attack'
-          ? 1.35
-          : animState === 'attack'
-            ? 0.98
-            : animState === 'skill_cast'
-              ? -1.65
-              : animState === 'enrage' || animState === 'roar'
-                ? -1.45
-                : animState === 'defend'
-                  ? -0.75
-                  : -0.15;
-      weaponPivot.rotation.x = THREE.MathUtils.damp(weaponPivot.rotation.x, targetWRot, 14, dt);
+      let targetWRotX = -0.15;
+      let targetWRotY = 0;
+      let targetWRotZ = 0;
+      if (animState === 'heavy_attack' || animState === 'attack') {
+        const pattern = Math.floor(elapsed * 2.2) % 4;
+        if (pattern === 0) {
+          // Overhead colossal slam
+          targetWRotX = animState === 'heavy_attack' ? 1.55 : 1.18;
+          targetWRotY = Math.sin(elapsed * 6.0) * 0.12;
+          targetWRotZ = 0.08;
+        } else if (pattern === 1) {
+          // Wide horizontal right-to-left cleave
+          targetWRotX = 0.38;
+          targetWRotY = -1.28;
+          targetWRotZ = 1.12;
+        } else if (pattern === 2) {
+          // Diagonal left-to-right cross cut
+          targetWRotX = 0.92;
+          targetWRotY = 1.15;
+          targetWRotZ = -0.88;
+        } else {
+          // Rising anti-air uppercut cleave
+          targetWRotX = -1.32;
+          targetWRotY = 0.62;
+          targetWRotZ = 0.56;
+        }
+      } else if (animState === 'skill_cast') {
+        targetWRotX = -1.65;
+        targetWRotY = Math.sin(elapsed * 5.0) * 0.45;
+        targetWRotZ = Math.cos(elapsed * 4.5) * 0.35;
+      } else if (animState === 'enrage' || animState === 'roar') {
+        targetWRotX = -1.45;
+        targetWRotZ = -0.25;
+      } else if (animState === 'defend') {
+        targetWRotX = -0.75;
+        targetWRotZ = 0.85;
+      }
+      weaponPivot.rotation.x = THREE.MathUtils.damp(weaponPivot.rotation.x, targetWRotX, 16, dt);
+      weaponPivot.rotation.y = THREE.MathUtils.damp(weaponPivot.rotation.y, targetWRotY, 15, dt);
+      weaponPivot.rotation.z = THREE.MathUtils.damp(weaponPivot.rotation.z, targetWRotZ, 15, dt);
     }
 
     // Wing Flaps

@@ -122,14 +122,14 @@ export const ENGINE_TUNING_100 = {
   pursuitTeleportDist: 36,
 
   // 5. Colossal Boss Roaming, Flee & Counter-Attack Tuning
-  bossBaseMinSpeed: 14.0,
-  bossPhase2MinSpeed: 16.5,
-  bossPhase3MinSpeed: 19.0,
-  bossFleeSpeedMult: 1.18,
+  bossBaseMinSpeed: 28.0,
+  bossPhase2MinSpeed: 33.0,
+  bossPhase3MinSpeed: 38.0,
+  bossFleeSpeedMult: 1.38,
   bossFleeMinDist: 95,
   bossFleeMaxDist: 190,
   bossWorldAggroRange: 3200,
-  ancientBossBaseSpeed: 15.0,
+  ancientBossBaseSpeed: 30.0,
 
   // 6. World-Anchored Camera & Clean HP-Only HUD
   cameraMaxFovBoost: 6.5,

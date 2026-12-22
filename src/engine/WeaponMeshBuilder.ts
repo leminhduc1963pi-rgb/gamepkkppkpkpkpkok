@@ -218,7 +218,7 @@ export function buildOrnateWeaponMeshes(
   const wScale = spec ? THREE.MathUtils.clamp(spec.scaleMultiplier * 0.62, 1.15, 1.78) : 1.32;
 
   const mainGroup = new THREE.Group();
-  mainGroup.scale.setScalar(wScale);
+  mainGroup.scale.set(wScale, wScale * 1.5, wScale);
   weaponSocket.add(mainGroup);
 
   const hilt = new THREE.Mesh(makeOrnateHiltGeo(0.32, 0.03), mats.handleMat);
@@ -446,7 +446,7 @@ export function buildOrnateWeaponMeshes(
     const buildGiantClawBlade = (target: THREE.Group, mirror = false) => {
       const len = 1.18 + variant * 0.06;
       const g = new THREE.Group();
-      g.scale.setScalar(wScale * 0.92);
+      g.scale.set(wScale * 0.92, wScale * 0.92 * 1.5, wScale * 0.92);
       target.add(g);
       const blade = new THREE.Mesh(
         makeBeveledBladeGeo(
@@ -489,7 +489,7 @@ export function buildOrnateWeaponMeshes(
     // gauntlets: massive armored energy fists + twin claw prongs on both hands
     const buildTitanFist = (target: THREE.Group) => {
       const g = new THREE.Group();
-      g.scale.setScalar(wScale * 0.95);
+      g.scale.set(wScale * 0.95, wScale * 0.95 * 1.5, wScale * 0.95);
       target.add(g);
       const gauntlet = new THREE.Mesh(
         makeBeveledBladeGeo(
@@ -610,7 +610,7 @@ export function buildOrnateWeaponMeshes(
   }
 
   return {
-    tipY: localTipY * (style === 'gauntlets' || style === 'daggers' ? 1 : wScale),
+    tipY: localTipY * (style === 'gauntlets' || style === 'daggers' ? 1.5 : wScale * 1.5),
     orbitRings,
     floatingRunes,
   };

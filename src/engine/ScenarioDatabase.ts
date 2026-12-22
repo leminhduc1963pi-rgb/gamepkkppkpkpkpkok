@@ -73,6 +73,8 @@ export interface ScenarioDefinition {
   twistEvent: TwistEventSpec;
   featuredBossId: string;
   featuredBossName: string;
+  secondBossId: string;
+  secondBossName: string;
   playerCountLabel: string;
   durationSec: number;
   rewardGold: number;
@@ -119,16 +121,16 @@ export const SCENARIO_TERRAINS: ScenarioTerrainSpec[] = [
 ];
 
 export const SCENARIO_ORGANIZATIONS: OrganizationModeSpec[] = [
-  { id: 'ffa_chaos', labelVi: 'Hỗn Chiến Tự Do', playerScaleVi: '60 – 200 Người Chơi', factionsRuleVi: 'Mọi bang hội tự do tấn công lẫn nhau, liên minh tạm có thể tan vỡ bất cứ lúc nào', betrayalTimerSec: 60 },
-  { id: 'all_vs_boss', labelVi: 'Hợp Lực Săn Boss Thế Giới', playerScaleVi: '100 – 500 Người Chơi', factionsRuleVi: 'Toàn bộ anh hùng tạm gác thù hận cùng chống lại Boss Thần Thoại & quân đoàn', betrayalTimerSec: null },
-  { id: 'two_faction_relic', labelVi: 'Song Phe Tranh Đoạt Thần Vật', playerScaleVi: '100 vs 100 Người Chơi', factionsRuleVi: 'Hai đại liên minh chạy đua chiếm Ngọc Thần & đánh chặn đoàn hộ tống đối thủ', betrayalTimerSec: null },
-  { id: 'three_faction_triad', labelVi: 'Tam Quốc Hỗn Chiến 3 Phe', playerScaleVi: '50 vs 50 vs 50 Người Chơi', factionsRuleVi: 'Ba thế lực tạo thế chân vạc, hai phe yếu có thể tạm bắt tay lật kèo phe dẫn đầu', betrayalTimerSec: 75 },
-  { id: 'siege_assault', labelVi: 'Công Thành Phá Cửa Quy Mô Lớn', playerScaleVi: '150 Công Thành vs 150 Thủ Thành', factionsRuleVi: 'Phe công phá cổng & tháp canh bằng kỹ năng hạng nặng; phe thủ bảo vệ lõi thành', betrayalTimerSec: null },
-  { id: 'escort_convoy', labelVi: 'Hộ Tống Chiến Xa & Phục Kích', playerScaleVi: '80 Hộ Tống vs 80 Đánh Chặn', factionsRuleVi: 'Một phe hộ tống đoàn xe/Thần Sứ đi qua 3 chặng, phe kia phục kích trên vách cao', betrayalTimerSec: null },
-  { id: 'wave_defense', labelVi: 'Phòng Thủ Làn Sóng Xâm Lăng', playerScaleVi: '80 – 300 Người Thủ Thành', factionsRuleVi: 'Bảo vệ Cột Trụ Sinh Mệnh trước nhiều đợt quái biến dị & Boss dẫn đoàn', betrayalTimerSec: null },
-  { id: 'arena_tournament', labelVi: 'Đại Hội 15 Hệ Phái Sinh Tồn', playerScaleVi: '120 Võ Sĩ (15 Môn Phái)', factionsRuleVi: 'Loại trực tiếp theo tổ đội môn phái trong vòng bo thu hẹp dần', betrayalTimerSec: null },
-  { id: 'alliance_betrayal', labelVi: 'Liên Minh Phản Bội Nửa Trận', playerScaleVi: '120 Người (Liên Minh -> Hỗn Chiến)', factionsRuleVi: 'Nửa đầu cùng hạ Boss, giây phút Boss gục ngã lập tức chuyển sang cướp bảo vật tự do', betrayalTimerSec: 55 },
-  { id: 'zone_domination', labelVi: 'Chiến Tranh Đa Trụ & Mạch Năng Lượng', playerScaleVi: '120 vs 120 Toàn Bản Đồ', factionsRuleVi: 'Chiếm giữ đồng thời nhiều trụ cổ ngữ để mở cổng triệu hồi Thần Thú trợ chiến', betrayalTimerSec: null },
+  { id: 'ffa_chaos', labelVi: 'Hỗn Chiến Song Phe', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Hai phe đối kháng trực diện trong khi 2 Boss Khổng Lồ tự do càn quét cả chiến trường', betrayalTimerSec: 60 },
+  { id: 'all_vs_boss', labelVi: 'Song Phe Đại Chiến Song Boss', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Hai phe 15 vs 15 vừa giao tranh tranh điểm vừa dồn hỏa lực hạ cặp 2 Boss Khổng Lồ', betrayalTimerSec: null },
+  { id: 'two_faction_relic', labelVi: 'Song Phe Tranh Đoạt Thần Vật', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Hai phe 15 vs 15 chạy đua chiếm Bảo Vật giữa vòng vây của 2 Boss Khổng Lồ', betrayalTimerSec: null },
+  { id: 'three_faction_triad', labelVi: 'Song Phe & Thế Lực Boss', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Thế chân vạc giữa 2 phe Tướng (15 vs 15) cùng cặp 2 Boss Khổng Lồ trấn giữ trung tâm', betrayalTimerSec: 75 },
+  { id: 'siege_assault', labelVi: 'Công Thành Phá Cửa Quy Mô Lớn', playerScaleVi: '15 Công vs 15 Thủ + 2 Boss Khổng Lồ', factionsRuleVi: 'Phe công phá tường & lõi thành, phe thủ phản kích ngay giữa giao tranh với 2 Boss Khổng Lồ', betrayalTimerSec: null },
+  { id: 'escort_convoy', labelVi: 'Hộ Tống Chiến Xa & Phục Kích', playerScaleVi: '15 Hộ Tống vs 15 Đánh Chặn + 2 Boss', factionsRuleVi: 'Một phe hộ tống Chiến Xa Ngọc Thần qua 3 chặng, phe kia chặn đường giữa 2 Boss Khổng Lồ', betrayalTimerSec: null },
+  { id: 'wave_defense', labelVi: 'Phòng Thủ Làn Sóng Xâm Lăng', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Hai phe giành quyền kiểm soát giữa các đợt quái xâm lăng và 2 Boss Khổng Lồ hồi sinh mỗi 30 giây', betrayalTimerSec: null },
+  { id: 'arena_tournament', labelVi: 'Đại Hội Võ Lâm Song Phe', playerScaleVi: '15 vs 15 Võ Sĩ + 2 Boss Khổng Lồ', factionsRuleVi: 'Song phe 15 vs 15 quyết đấu liên hoàn dưới áp lực của 2 Boss Khổng Lồ xuất trận ngay từ đầu', betrayalTimerSec: null },
+  { id: 'alliance_betrayal', labelVi: 'Liên Minh Phản Bội Nửa Trận', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Nửa đầu tranh giành Boss, giữa trận kích hoạt biến cố xoay chuyển cục diện 2 phe', betrayalTimerSec: 55 },
+  { id: 'zone_domination', labelVi: 'Chiến Tranh Đa Trụ & Mạch Năng Lượng', playerScaleVi: '15 vs 15 Tướng Chủ Lực + 2 Boss Khổng Lồ', factionsRuleVi: 'Chiếm giữ đồng thời các Trụ Cổ Ngữ trong khi 2 Boss Khổng Lồ liên tục càn quét bản đồ', betrayalTimerSec: null },
 ];
 
 export const SCENARIO_MOVEMENTS: MovementModeSpec[] = [
@@ -204,6 +206,11 @@ function build1000Scenarios(): ScenarioDefinition[] {
     const obj = SCENARIO_OBJECTIVES[bIdx];
     const twist = SCENARIO_TWISTS[wIdx];
     const boss = BOSS_DATABASE[(i * 11 + oIdx * 3) % BOSS_DATABASE.length];
+    let secondBossIdx = (i * 11 + oIdx * 3 + 37) % BOSS_DATABASE.length;
+    if (BOSS_DATABASE[secondBossIdx].id === boss.id) {
+      secondBossIdx = (secondBossIdx + 1) % BOSS_DATABASE.length;
+    }
+    const secondBoss = BOSS_DATABASE[secondBossIdx];
 
     const num = String(i + 1).padStart(4, '0');
     const title = `Chiến Dịch #${i + 1}: ${obj.labelVi} tại ${terrain.nameVi}`;
@@ -227,8 +234,10 @@ function build1000Scenarios(): ScenarioDefinition[] {
       twistEvent: twist,
       featuredBossId: boss.id,
       featuredBossName: boss.name,
+      secondBossId: secondBoss.id,
+      secondBossName: secondBoss.name,
       playerCountLabel: org.playerScaleVi,
-      durationSec: 150 + (i % 5) * 30,
+      durationSec: 600,
       rewardGold: 320 + (i % 10) * 65,
       rewardEssence: 1 + (i % 4),
       missionsCount: MISSIONS_PER_SCENARIO,
@@ -236,11 +245,11 @@ function build1000Scenarios(): ScenarioDefinition[] {
       gameplaySignature: sig,
       flowSummaryVi: [
         wallFirstSiege
-          ? `1. Công phá Tường Thành tiền tuyến tại ${terrain.nameVi} trước khi Boss xuất hiện.`
-          : `1. Khởi chiến tại ${terrain.nameVi} (${terrain.envInteractionVi}).`,
+          ? `1. Xuất trận ngay tại ${terrain.nameVi} cùng Tường Thành tiền tuyến & cặp 2 Boss Khổng Lồ (${boss.name} & ${secondBoss.name}).`
+          : `1. Khởi chiến ngay tại ${terrain.nameVi} cùng cặp 2 Boss Khổng Lồ (${boss.name} & ${secondBoss.name}).`,
         `2. Áp dụng lối di chuyển ${mov.labelVi}: ${mov.locomotionRuleVi}.`,
-        `3. Vượt qua chuỗi ${MISSIONS_PER_SCENARIO} nhiệm vụ cốt truyện (${obj.labelVi}).`,
-        `4. Sự kiện giữa trận (${twist.triggerAtPct}%): ${twist.labelVi} — ${twist.effectVi}.`,
+        `3. Quy tắc 2 phe (${org.playerScaleVi}): ${org.factionsRuleVi}.`,
+        `4. Tự động chuyển sang kịch bản ngẫu nhiên mới sau mỗi 10 phút · Biến cố giữa trận (${twist.triggerAtPct}%): ${twist.labelVi}.`,
       ],
     });
   }
@@ -257,24 +266,24 @@ const MISSION_CACHE = new Map<string, ScenarioMissionStep[]>();
 
 const MISSION_ACT_VERBS: Array<[string, string[]]> = [
   [
-    'Hồi I · Khai Chiến & Phá Tường Thành',
-    ['Dàn hàng trên không 30m tiến quân', 'Đánh sập tiền đồn tường thành', 'Phá hủy cổng chắn pháo đài', 'Quét sạch quân tiên phong'],
+    'Hồi I · Khai Chiến Song Phe & Song Boss',
+    ['Áp sát trung tâm giao tranh', 'Đánh phá tiền tuyến đối phương', 'Hạ quân tiên phong', 'Gây sát thương lên cặp Boss Khổng Lồ'],
   ],
   [
     'Hồi II · Đoạt Trụ & Truy Kích',
-    ['Chiếm giữ Trụ Cổ Ngữ chiến lược', 'Tung chưởng tầm xa 15–20m đẩy lùi địch', 'Truy đuổi kỵ binh đối phương', 'Cắt đứt tiếp viện ma thú'],
+    ['Chiếm giữ Trụ Cổ Ngữ chiến lược', 'Tung đòn hất văng đối thủ hơn 20m', 'Truy đuổi đội hình đối phương', 'Cắt đứt tiếp viện ma thú'],
   ],
   [
-    'Hồi III · Đột Kích Điểm Cao',
-    ['Đứng trên điểm cao quan sát chiến trường', 'Lao thiên giáng phục kích đội hình', 'Phá vỡ vòng vây pháp trận', 'Bảo vệ chiến xa tiến công'],
+    'Hồi III · Càn Quét Chiến Trường',
+    ['Xuyên phá vòng vây 2 phe', 'Áp sát tranh đoạt mục tiêu chính', 'Phá vỡ đội hình pháp trận', 'Bảo vệ điểm nóng chiến lược'],
   ],
   [
-    'Hồi IV · Áp Sát Lãnh Địa Boss',
-    ['Đánh bại hộ vệ khổng lồ bảo kê Boss', 'Phá hủy lõi năng lượng hộ thể', 'Giải phong ấn tầng cao', 'Áp sát trận địa cuối cùng'],
+    'Hồi IV · Áp Sát Lãnh Địa Song Boss',
+    ['Đánh bại hộ vệ khổng lồ bảo kê Boss', 'Phá hủy lõi năng lượng hộ thể', 'Giải phong ấn chiến địa', 'Khống chế cặp 2 Boss Khổng Lồ'],
   ],
   [
     'Hồi V · Quyết Chiến Thiên Đỉnh',
-    ['Đạp đầu Boss khổng lồ phá thế', 'Né đòn câm lặng & phản công liên hoàn', 'Kích nổ tuyệt kỹ 9 giai đoạn', 'Hạ gục Boss hoàn tất chiến dịch'],
+    ['Hợp lực vây đánh song Boss', 'Né đòn càn quét & phản công liên hoàn', 'Kích nổ tuyệt kỹ 9 giai đoạn', 'Hạ gục cặp Boss hoàn tất chiến dịch'],
   ],
 ];
 
@@ -294,8 +303,8 @@ export function getScenarioMissions(scenarioId: string): ScenarioMissionStep[] {
       titleVi: `Nhiệm vụ ${m}/${MISSIONS_PER_SCENARIO}: ${verb}`,
       objectiveVi:
         m <= 10 && scn.wallFirstSiege
-          ? `Phá Tường Thành tại ${scn.terrain.nameVi} trước khi ${scn.featuredBossName} xuất hiện`
-          : `${verb} tại ${scn.terrain.nameVi} (${scn.movementMode.labelVi})`,
+          ? `Phá Tường Thành & giao chiến cặp Boss (${scn.featuredBossName} & ${scn.secondBossName}) tại ${scn.terrain.nameVi}`
+          : `${verb} — đối đầu ${scn.featuredBossName} & ${scn.secondBossName} tại ${scn.terrain.nameVi}`,
       targetCount,
     });
   }

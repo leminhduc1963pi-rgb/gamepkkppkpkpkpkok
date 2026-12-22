@@ -1577,103 +1577,127 @@ export function createHeroRig(
       capeX = Math.max(capeX, 0.82);
 
       if (cs === 'running_slash') {
+        const variant = combatLayer.comboStep % 3;
         const dir = evenStep ? 1 : -1;
-        spineY = THREE.MathUtils.lerp(-1.15 * dir, 1.35 * dir, p);
-        spineX = Math.max(spineX, 0.3);
-        rArmX = THREE.MathUtils.lerp(-1.75, -0.15, p);
-        rArmY = THREE.MathUtils.lerp(1.25 * dir, -1.45 * dir, p);
-        rArmZ = -0.82;
-        rForeX = -0.18;
-        wSocketX = Math.PI * 0.72;
-        wSocketZ = dir * 0.55;
-        lArmX = -0.42;
-        lArmZ = 0.58;
+        if (variant === 0) {
+          // High-to-low diagonal slash
+          spineY = THREE.MathUtils.lerp(-1.28 * dir, 1.48 * dir, p);
+          spineX = Math.max(spineX, 0.34);
+          rArmX = THREE.MathUtils.lerp(-2.25, 0.12, p);
+          rArmY = THREE.MathUtils.lerp(1.42 * dir, -1.58 * dir, p);
+          rArmZ = -0.92;
+          rForeX = -0.14;
+          wSocketX = Math.PI * 0.78;
+          wSocketZ = dir * 0.78;
+        } else if (variant === 1) {
+          // Rising low-to-high uppercut slash
+          spineY = THREE.MathUtils.lerp(1.15 * dir, -1.45 * dir, p);
+          spineX = THREE.MathUtils.lerp(0.32, -0.24, p);
+          rArmX = THREE.MathUtils.lerp(0.45, -2.35, p);
+          rArmY = THREE.MathUtils.lerp(-1.2 * dir, 1.1 * dir, p);
+          rArmZ = -0.68;
+          rForeX = -0.12;
+          wSocketX = Math.PI * 0.68;
+          wSocketZ = -dir * 0.85;
+        } else {
+          // Crisp flat horizontal reverse cleave
+          spineY = THREE.MathUtils.lerp(-1.45 * dir, 1.55 * dir, p);
+          spineX = Math.max(spineX, 0.28);
+          rArmX = -1.38;
+          rArmY = THREE.MathUtils.lerp(1.55 * dir, -1.65 * dir, p);
+          rArmZ = -1.08;
+          rForeX = -0.1;
+          wSocketX = Math.PI * 0.82;
+          wSocketZ = dir * 1.15;
+        }
+        lArmX = -0.52;
+        lArmZ = 0.68;
       } else if (cs === 'sweep_right') {
-        const snap = p < 0.28 ? p / 0.28 : 1;
-        rootRotY = THREE.MathUtils.lerp(-0.42, 0.58, p);
-        spineY = THREE.MathUtils.lerp(-1.35, 1.55, p);
-        spineX = Math.max(spineX, 0.32 * snap);
-        rArmX = -1.42;
-        rArmY = THREE.MathUtils.lerp(1.38, -1.55, p);
-        rArmZ = -1.05;
-        rForeX = -0.12;
-        lArmX = -0.65;
-        lArmZ = 0.65;
-        wSocketX = Math.PI * 0.78;
-        wSocketZ = 0.92;
+        const snap = p < 0.25 ? p / 0.25 : 1;
+        rootRotY = THREE.MathUtils.lerp(-0.56, 0.72, p);
+        spineY = THREE.MathUtils.lerp(-1.48, 1.68, p);
+        spineX = Math.max(spineX, 0.36 * snap);
+        rArmX = THREE.MathUtils.lerp(-1.68, -1.24, p);
+        rArmY = THREE.MathUtils.lerp(1.55, -1.72, p);
+        rArmZ = -1.16;
+        rForeX = -0.08;
+        lArmX = -0.72;
+        lArmZ = 0.72;
+        wSocketX = Math.PI * 0.82;
+        wSocketZ = 1.12;
       } else if (cs === 'sweep_left') {
-        const snap = p < 0.28 ? p / 0.28 : 1;
-        rootRotY = THREE.MathUtils.lerp(0.45, -0.58, p);
-        spineY = THREE.MathUtils.lerp(1.35, -1.55, p);
-        spineX = Math.max(spineX, 0.32 * snap);
-        rArmX = -1.35;
-        rArmY = THREE.MathUtils.lerp(-1.45, 1.48, p);
-        rArmZ = -0.92;
-        rForeX = -0.14;
-        lArmX = -0.55;
-        lArmZ = 0.62;
-        wSocketX = Math.PI * 0.78;
-        wSocketZ = -0.92;
+        const snap = p < 0.25 ? p / 0.25 : 1;
+        rootRotY = THREE.MathUtils.lerp(0.58, -0.72, p);
+        spineY = THREE.MathUtils.lerp(1.48, -1.68, p);
+        spineX = Math.max(spineX, 0.36 * snap);
+        rArmX = THREE.MathUtils.lerp(-1.12, -1.65, p);
+        rArmY = THREE.MathUtils.lerp(-1.62, 1.68, p);
+        rArmZ = -1.05;
+        rForeX = -0.1;
+        lArmX = -0.62;
+        lArmZ = 0.68;
+        wSocketX = Math.PI * 0.82;
+        wSocketZ = -1.12;
       } else if (cs === 'dual_side_sweep') {
         if (p < 0.5) {
           const hp = p * 2;
-          rootRotY = THREE.MathUtils.lerp(-0.45, 0.65, hp);
-          spineY = THREE.MathUtils.lerp(-1.4, 1.6, hp);
-          spineX = 0.34;
-          rArmX = -1.42;
-          rArmY = THREE.MathUtils.lerp(1.4, -1.55, hp);
-          rArmZ = -1.08;
-          lArmX = -0.8;
-          lArmZ = 0.75;
-          wSocketX = Math.PI * 0.8;
-          wSocketZ = 0.95;
+          rootRotY = THREE.MathUtils.lerp(-0.52, 0.74, hp);
+          spineY = THREE.MathUtils.lerp(-1.52, 1.72, hp);
+          spineX = 0.38;
+          rArmX = -1.46;
+          rArmY = THREE.MathUtils.lerp(1.55, -1.68, hp);
+          rArmZ = -1.16;
+          lArmX = -0.85;
+          lArmZ = 0.78;
+          wSocketX = Math.PI * 0.84;
+          wSocketZ = 1.08;
         } else {
           const hp = (p - 0.5) * 2;
-          rootRotY = THREE.MathUtils.lerp(0.65, -0.65, hp);
-          spineY = THREE.MathUtils.lerp(1.6, -1.6, hp);
-          spineX = 0.34;
+          rootRotY = THREE.MathUtils.lerp(0.74, -0.74, hp);
+          spineY = THREE.MathUtils.lerp(1.72, -1.72, hp);
+          spineX = 0.38;
           rArmX = -1.38;
-          rArmY = THREE.MathUtils.lerp(-1.5, 1.55, hp);
-          rArmZ = -0.96;
-          lArmX = -0.8;
-          lArmZ = 0.75;
-          wSocketX = Math.PI * 0.8;
-          wSocketZ = -0.95;
+          rArmY = THREE.MathUtils.lerp(-1.62, 1.68, hp);
+          rArmZ = -1.06;
+          lArmX = -0.85;
+          lArmZ = 0.78;
+          wSocketX = Math.PI * 0.84;
+          wSocketZ = -1.08;
         }
       } else if (cs === 'overhead_flurry_5') {
-        // 5 rapid downward overhead chops inside 1 second
+        // 5 rapid multi-angle overhead & diagonal chops inside 1 second
         const cyclePos = p * 5;
         const chopIdx = Math.min(4, Math.floor(cyclePos));
         const subP = Math.min(1, cyclePos - chopIdx);
-        // Fast raise (0..0.32), explosive downward slam (0.32..1.0)
         const chopCurve = subP < 0.32 ? subP / 0.32 : 1 - (subP - 0.32) / 0.68;
         const slamProgress = subP < 0.32 ? 0 : (subP - 0.32) / 0.68;
         const sideAlt = chopIdx % 2 === 0 ? 1 : -1;
-        rootRotY = sideAlt * 0.24;
-        spineY = sideAlt * THREE.MathUtils.lerp(-0.35, 0.38, slamProgress);
-        spineX = THREE.MathUtils.lerp(-0.32, 0.58, slamProgress);
-        rArmX = THREE.MathUtils.lerp(-2.78, 0.55, slamProgress);
-        rArmY = sideAlt * 0.25;
-        rArmZ = -0.26 - chopCurve * 0.14;
-        rForeX = -0.08;
-        lArmX = THREE.MathUtils.lerp(-2.35, 0.25, slamProgress);
-        lArmZ = 0.32;
-        wSocketX = Math.PI * 0.84;
-        wSocketZ = sideAlt * 0.18;
+        rootRotY = sideAlt * (0.28 + (chopIdx % 3) * 0.14);
+        spineY = sideAlt * THREE.MathUtils.lerp(-0.52, 0.58, slamProgress);
+        spineX = THREE.MathUtils.lerp(-0.38, 0.66, slamProgress);
+        rArmX = THREE.MathUtils.lerp(-2.85, 0.62, slamProgress);
+        rArmY = sideAlt * 0.42;
+        rArmZ = -0.34 - chopCurve * 0.22;
+        rForeX = -0.06;
+        lArmX = THREE.MathUtils.lerp(-2.4, 0.28, slamProgress);
+        lArmZ = 0.34;
+        wSocketX = Math.PI * 0.88;
+        wSocketZ = sideAlt * (0.24 + (chopIdx % 3) * 0.18);
       } else if (cs === 'heavy_slash') {
         const windup = Math.min(1, p * 2.2);
         const snap = p < 0.32 ? p / 0.32 : 1;
-        spineY = THREE.MathUtils.lerp(-1.2, 1.2, p);
-        spineX = THREE.MathUtils.lerp(-0.22, 0.45, snap);
-        rArmX = THREE.MathUtils.lerp(-2.15, 0.25, p);
-        rArmY = THREE.MathUtils.lerp(0.9, -1.25, p);
-        rArmZ = -0.45;
-        rForeX = -0.15;
-        lArmX = THREE.MathUtils.lerp(-1.5, -0.45, windup);
-        lArmZ = 0.32;
-        lArmY = -0.5;
-        wSocketX = Math.PI * 0.72;
-        wSocketZ = -0.22;
+        const dir = evenStep ? 1 : -1;
+        spineY = THREE.MathUtils.lerp(-1.38 * dir, 1.42 * dir, p);
+        spineX = THREE.MathUtils.lerp(-0.3, 0.52, snap);
+        rArmX = THREE.MathUtils.lerp(-2.42, 0.38, p);
+        rArmY = THREE.MathUtils.lerp(1.12 * dir, -1.45 * dir, p);
+        rArmZ = -0.58;
+        rForeX = -0.1;
+        lArmX = THREE.MathUtils.lerp(-1.68, -0.38, windup);
+        lArmZ = 0.34;
+        lArmY = -0.58 * dir;
+        wSocketX = Math.PI * 0.78;
+        wSocketZ = -0.36 * dir;
       } else if (cs === 'spinning_slash' || cs === 'axe_spin' || cs === 'spear_spin') {
         const turns = cs === 'axe_spin' ? 2 : 1;
         const easeP = p * p * (3 - 2 * p);
