@@ -612,7 +612,7 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       onChange={(e) => updateVideo({ exportMode: e.target.value as VideoExportMode })}
                       className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
                     >
-                      <option value="offline_webcodecs">Offline WebCodecs + Muxer</option>
+                      <option value="offline_webcodecs">Zero-Copy WebCodecs + OPFS</option>
                       <option value="mediarecorder_fallback">MediaRecorder Trực Tiếp</option>
                     </select>
                   </label>
@@ -622,7 +622,15 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     <select
                       value={videoConfig.resolution}
                       disabled={recording}
-                      onChange={(e) => updateVideo({ resolution: e.target.value as VideoResolutionPreset })}
+                      onChange={(e) => {
+                        const res = e.target.value as VideoResolutionPreset;
+                        const recBitrate =
+                          res === '8k' ? 120 : res === '4k' ? 45 : res === '1440p' ? 24 : res === '1080p' ? 16 : 8;
+                        updateVideo({
+                          resolution: res,
+                          bitrateMbps: Math.max(videoConfig.bitrateMbps, recBitrate),
+                        });
+                      }}
                       className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
                     >
                       <option value="720p">720p HD (1280×720)</option>
@@ -743,10 +751,10 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     />
                     <span>
                       Hiển thị HUD đầy đủ (Nhân vật, HP/MP, Boss, Radar, Kỹ năng) ·{' '}
-                      <span className={videoConfig.includeHud ? 'text-[#b9aa8a]' : 'text-emerald-300 font-semibold'}>
+                      <span className="text-emerald-300 font-semibold">
                         {videoConfig.includeHud
-                          ? 'Tắt mục này để chạy Zero-Copy GPU (bỏ qua Canvas 2D, nhanh hơn)'
-                          : 'Đang bật Zero-Copy GPU (bỏ qua Canvas 2D)'}
+                          ? 'Zero-Copy GPU + Trộn HUD trực tiếp trên GPU'
+                          : 'Zero-Copy GPU thuần (nhanh nhất)'}
                       </span>
                     </span>
                   </label>

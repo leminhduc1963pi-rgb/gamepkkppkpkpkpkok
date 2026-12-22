@@ -326,7 +326,7 @@ export async function synthesizeTtsSegmentsOffline(
   };
 
   onProgress?.(0, lines.length, lines[0].text);
-  const concurrency = Math.min(3, lines.length);
+  const concurrency = Math.min(5, lines.length);
   let nextIdx = 0;
   const workers: Array<Promise<void>> = [];
   for (let w = 0; w < concurrency; w++) {

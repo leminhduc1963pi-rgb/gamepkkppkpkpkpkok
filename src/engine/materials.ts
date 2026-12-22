@@ -7,7 +7,7 @@ export interface MaterialLibrary {
   darkStone: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial;
   bark: THREE.MeshStandardMaterial;
-  foliage: THREE.MeshStandardMaterial;
+  foliage: THREE.MeshLambertMaterial;
   grassBlade: THREE.MeshLambertMaterial;
   goldTrim: THREE.MeshStandardMaterial;
   crystal: THREE.MeshStandardMaterial;
@@ -73,10 +73,8 @@ export function createMaterialLibrary(
     metalness: 0.02,
   });
 
-  const foliage = new THREE.MeshStandardMaterial({
+  const foliage = new THREE.MeshLambertMaterial({
     color: 0xffffff, // Tinted per instance via InstancedMesh.setColorAt
-    roughness: 0.8,
-    metalness: 0.0,
     flatShading: true,
   });
   foliage.onBeforeCompile = (shader) => {

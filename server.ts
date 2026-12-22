@@ -2,11 +2,16 @@ import 'dotenv/config';
 import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
+import http from 'http';
 import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import { GoogleGenAI } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { registerPortalRoutes } from './serverPortal.ts';
+import { registerMultiplayerServer } from './serverMultiplayer.ts';
+import { registerEconomyRoutes } from './serverEconomy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -650,8 +655,47 @@ async function synthesizeOmniVoiceTts(
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '64kb' }));
+
+  // Security headers (no X-Frame-Options so iframe preview remains functional)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), payment=(), usb=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    next();
+  });
+
+  // Zero-dependency Gzip compression for /api/* JSON payloads > 1KB
+  app.use('/api', (req, res, next) => {
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (!acceptEnc.includes('gzip')) {
+      next();
+      return;
+    }
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      try {
+        const jsonStr = JSON.stringify(body);
+        if (jsonStr && Buffer.byteLength(jsonStr, 'utf8') > 1024) {
+          const gz = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Content-Length', String(gz.byteLength));
+          return res.send(gz);
+        }
+      } catch {
+        // Fallback to standard JSON response
+      }
+      return origJson(body);
+    }) as typeof res.json;
+    next();
+  });
+
+  app.use(express.json({ limit: '160kb' }));
 
   // Serve generated & verified CC0 audio library directly from /AUDIO
   const audioDir = path.resolve(__dirname, 'AUDIO');
@@ -890,11 +934,11 @@ async function startServer() {
     res.json({ ok: true, id });
   });
 
-  app.get('/api/tts/status', (_req, res) => {
+  const getTtsStatusPayload = () => {
     const liteLimited = isGeminiTtsRateLimited('gemini-3.8-flash-lite-tts');
     const flashLimited = isGeminiTtsRateLimited('gemini-3.8-flash-tts');
     const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
-    res.json({
+    return {
       edgeReady: true,
       geminiReady: hasGeminiKey && !liteLimited,
       geminiFlashReady: hasGeminiKey && !flashLimited,
@@ -902,8 +946,20 @@ async function startServer() {
       geminiFlashRateLimited: flashLimited,
       omniVoiceReady: Boolean(process.env.OMNIVOICE_API_URL || (hasGeminiKey && !flashLimited)),
       omniVoiceCustomEndpoint: Boolean(process.env.OMNIVOICE_API_URL),
-    });
+    };
+  };
+
+  app.get('/api/tts/status', (_req, res) => {
+    res.json(getTtsStatusPayload());
   });
+
+  const portalBridge = registerPortalRoutes(app, __dirname, getTtsStatusPayload);
+  let onMatchRewardBridge: ((payload: Parameters<typeof economyBridge.handleMatchReward>[0]) => void) | null = null;
+  const mpServer = registerMultiplayerServer(app, httpServer, __dirname, portalBridge, (payload) => {
+    onMatchRewardBridge?.(payload);
+  });
+  const economyBridge = registerEconomyRoutes(app, __dirname, portalBridge, () => mpServer.getMultiplayerLiveStats());
+  onMatchRewardBridge = economyBridge.handleMatchReward;
 
   app.post('/api/tts', async (req, res) => {
     try {
@@ -1058,6 +1114,21 @@ async function startServer() {
     }
   });
 
+  // Safe scoped JSON error handler for /api/* (never leaks stack traces)
+  app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const status =
+      typeof (err as { status?: unknown })?.status === 'number'
+        ? (err as { status: number }).status
+        : 400;
+    const msg =
+      status === 413
+        ? 'Dung lượng dữ liệu gửi lên vượt quá giới hạn cho phép.'
+        : 'Yêu cầu JSON không hợp lệ hoặc máy chủ đang bận.';
+    if (!res.headersSent) {
+      res.status(status >= 400 && status < 600 ? status : 400).json({ error: msg });
+    }
+  });
+
   if (isProduction) {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -1065,19 +1136,73 @@ async function startServer() {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    if (!process.env.DISABLE_HMR) {
+      process.env.DISABLE_HMR = 'true';
+    }
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
+        allowedHosts: true,
         hmr: process.env.DISABLE_HMR !== 'true',
+        ws: process.env.DISABLE_HMR !== 'true' ? {} : false,
+        watch: process.env.DISABLE_HMR === 'true' ? null : {},
       },
       appType: 'spa',
     });
+    if (process.env.DISABLE_HMR === 'true') {
+      app.use((req, res, next) => {
+        if (req.path !== '/@vite/client') {
+          next();
+          return;
+        }
+        const origEnd = res.end.bind(res);
+        const chunks: Buffer[] = [];
+        res.write = ((chunk: unknown, encoding?: BufferEncoding, cb?: (err?: Error | null) => void) => {
+          if (chunk !== undefined && chunk !== null) {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), encoding || 'utf8'));
+          }
+          if (typeof cb === 'function') cb();
+          return true;
+        }) as typeof res.write;
+        res.end = ((chunk?: unknown, encoding?: BufferEncoding | (() => void), cb?: () => void) => {
+          const enc = typeof encoding === 'string' ? encoding : 'utf8';
+          const doneCb = typeof encoding === 'function' ? encoding : cb;
+          if (chunk !== undefined && chunk !== null && typeof chunk !== 'function') {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), enc));
+          }
+          let body = Buffer.concat(chunks).toString('utf8');
+          body = body
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR disabled in server middlewareMode */',
+            )
+            .replace(
+              'setupForwardConsoleHandler(transport, forwardConsole);',
+              '/* Forward console disabled with HMR */',
+            )
+            .replace(
+              'else throw new SendBeforeConnectError("send was called before connect");',
+              'else return;',
+            )
+            .replace(
+              'else throw new SendBeforeConnectError("invoke was called before connect");',
+              'else return;',
+            );
+          res.removeHeader('Content-Length');
+          res.removeHeader('ETag');
+          const buf = Buffer.from(body, 'utf8');
+          res.setHeader('Content-Length', String(buf.byteLength));
+          return origEnd(buf, doneCb);
+        }) as typeof res.end;
+        next();
+      });
+    }
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Omega Realm Server] Listening on http://0.0.0.0:${PORT} (${isProduction ? 'prod' : 'dev'})`);
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`[Omega Realm Server] HTTP + WebSocket (/ws/battle) listening on http://0.0.0.0:${PORT} (${isProduction ? 'prod' : 'dev'})`);
   });
 }
 

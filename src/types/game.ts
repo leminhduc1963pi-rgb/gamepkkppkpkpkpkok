@@ -169,6 +169,10 @@ export interface HudSnapshot {
   fps: number;
   frameTimeMs?: number;
   capacityFps?: number;
+  low1PctFps?: number;
+  frameP99Ms?: number;
+  turbo200Fps?: boolean;
+  turboRenderScale?: number;
   drawCalls: number;
   triangles: number;
   isSoftwareGl: boolean;

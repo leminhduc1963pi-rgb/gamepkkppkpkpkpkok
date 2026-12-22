@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
+  Bell,
   Bot,
   Camera,
   ChevronDown,
@@ -8,6 +10,8 @@ import {
   ChevronRight,
   ChevronUp,
   CircleDot,
+  Clock,
+  Cloud,
   Cpu,
   Crown,
   Download,
@@ -16,11 +20,15 @@ import {
   Grid,
   Heart,
   Map as MapIcon,
+  Maximize2,
+  Megaphone,
   MessageSquare,
   Mic,
   MicOff,
+  Minimize2,
   RotateCcw,
   ScrollText,
+  Search,
   Shield,
   Skull,
   Sliders,
@@ -28,6 +36,8 @@ import {
   Square,
   Sun,
   Sword,
+  UserCheck,
+  UserPlus,
   Users,
   Video,
   Volume2,
@@ -36,26 +46,64 @@ import {
   Zap,
 } from 'lucide-react';
 import { AudioSettingsModal } from './components/AudioSettingsModal';
+import { AuthRegistrationModal } from './components/AuthRegistrationModal';
 import { BossCodexModal } from './components/BossCodexModal';
+import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { DialogueDirectorModal } from './components/DialogueDirectorModal';
 import { EquipmentDrawer } from './components/EquipmentDrawer';
 import { MinimapRadar } from './components/MinimapRadar';
 import { MovementGodModal } from './components/MovementGodModal';
+import { PlayerDeepLinkProfileModal } from './components/OnlinePortalProWidgets';
+import { ActivityFeedPopover, PerformanceSparklineWidget } from './components/PerformanceSparklineWidget';
+import { PortalTitleScreen } from './components/PortalTitleScreen';
+import { OfflineStatusBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { QuestDrawer } from './components/QuestDrawer';
 import { RosterModal } from './components/RosterModal';
 import { ScenarioModal } from './components/ScenarioModal';
 import { SkillLibraryModal } from './components/SkillLibraryModal';
 import { StudioInspectorModal } from './components/StudioInspectorModal';
 import { UpgradeStudioModal } from './components/UpgradeStudioModal';
+import { VirtualTouchOverlay } from './components/VirtualTouchOverlay';
+import { MinecraftReflexOverlay } from './components/MinecraftReflexOverlay';
+import { HubTabId, WebGameHubModal } from './components/WebGameHubModal';
 import { DEFAULT_APPEARANCE, INITIAL_INVENTORY, INITIAL_QUESTS } from './data/gameData';
 import { AudioSettings, DEFAULT_AUDIO_SETTINGS } from './engine/AudioTypes';
 import type { DialogueSubtitleItem } from './engine/BattleDialogueDirector';
 import { CHARACTER_DATABASE } from './engine/CharacterDatabase';
 import { getEvolutionTier } from './engine/EvolutionDatabase';
-import { loadRpgSaveState, PlayerRpgSaveState } from './engine/SaveSystem';
+import { loadRpgSaveState, persistRpgSaveState, PlayerRpgSaveState } from './engine/SaveSystem';
 import { GameEngine } from './engine/GameEngine';
 import { BattlefieldMapId } from './engine/MapManager';
 import type { VideoExportStatus } from './engine/VideoExportEngine';
+import { WEB_LOCALE, WebLang } from './platform/i18n';
+import {
+  CloudSaveSlotClient,
+  CloudSyncConflictError,
+  PortalApi,
+  PortalBootstrapData,
+  PublicPlayerProfile,
+  SelfPortalUser,
+  setMemorySessionToken,
+} from './platform/onlinePortalClient';
+import { useFullscreenState } from './platform/usePwaAndNetwork';
+import {
+  ACHIEVEMENTS_CATALOG,
+  ActivityLogEntry,
+  applyWebThemeToDom,
+  CareerStatsState,
+  GameScreenshotItem,
+  HallOfFameEntry,
+  loadCareerStats,
+  loadHallOfFame,
+  loadScreenshots,
+  loadWebSettings,
+  PATCH_NOTES,
+  saveCareerStats,
+  saveHallOfFame,
+  saveScreenshots,
+  saveWebSettings,
+  WebPlatformSettings,
+} from './platform/webPlatformStore';
 import {
   DEFAULT_MOVEMENT_KEYBINDS,
   MOVEMENT_CATEGORIES,
@@ -129,6 +177,10 @@ const INITIAL_HUD: HudSnapshot = {
   fps: 60,
   frameTimeMs: 3.5,
   capacityFps: 285,
+  low1PctFps: 60,
+  frameP99Ms: 4.0,
+  turbo200Fps: false,
+  turboRenderScale: 1.0,
   drawCalls: 0,
   triangles: 0,
   isSoftwareGl: false,
@@ -337,6 +389,13 @@ function GameAppInner() {
     }
   });
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [turbo200Fps, setTurbo200Fps] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('omega_turbo_200fps_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [webglLost, setWebglLost] = useState(false);
 
   const [recording, setRecording] = useState(false);
@@ -349,6 +408,7 @@ function GameAppInner() {
     detail: string;
   } | null>(null);
   const exportedUrlTimerRef = useRef<number | null>(null);
+  const [reflexOpen, setReflexOpen] = useState(false);
 
   const [openModal, setOpenModal] = useState<
     | 'none'
@@ -364,7 +424,27 @@ function GameAppInner() {
     | 'bosses'
     | 'scenarios'
     | 'studio'
+    | 'hub'
   >('none');
+  const [webSettings, setWebSettings] = useState<WebPlatformSettings>(() => loadWebSettings());
+  const [titleScreenOpen, setTitleScreenOpen] = useState<boolean>(() => !loadWebSettings().skipTitleScreen);
+  const [hubInitialTab, setHubInitialTab] = useState<HubTabId>('overview');
+  const [career, setCareer] = useState<CareerStatsState>(() => {
+    const loaded = loadCareerStats();
+    const bumped = { ...loaded, sessionsCount: loaded.sessionsCount + 1 };
+    saveCareerStats(bumped);
+    return bumped;
+  });
+  const [hallOfFame, setHallOfFame] = useState<HallOfFameEntry[]>(() => loadHallOfFame());
+  const [screenshots, setScreenshots] = useState<GameScreenshotItem[]>(() => loadScreenshots());
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([]);
+  const [activityFeedOpen, setActivityFeedOpen] = useState(false);
+  const [fpsHistory, setFpsHistory] = useState<number[]>([]);
+  const [fpsHistoryMs, setFpsHistoryMs] = useState<number[]>([]);
+  const [ariaAnnouncement, setAriaAnnouncement] = useState('');
+  const { isFullscreen, toggleFullscreen } = useFullscreenState();
+  const webT = WEB_LOCALE[webSettings.language];
+
   const [battleSub, setBattleSub] = useState<DialogueSubtitleItem | null>(null);
   const [rpgSave, setRpgSave] = useState<PlayerRpgSaveState>(() => initialSave);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
@@ -379,9 +459,313 @@ function GameAppInner() {
   const [sceneNodes, setSceneNodes] = useState<SceneNodeSummary[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
+  // Online Portal, Auth, Cloud Save Queue, Command Palette & Safety States
+  const [currentUser, setCurrentUser] = useState<SelfPortalUser | null>(null);
+  const [cloudSaveSlot, setCloudSaveSlot] = useState<CloudSaveSlotClient | null>(null);
+  const [portalBootstrap, setPortalBootstrap] = useState<PortalBootstrapData | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'register' | 'login' | 'profile'>('register');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [deepLinkProfile, setDeepLinkProfile] = useState<PublicPlayerProfile | null>(null);
+  const [pageVisible, setPageVisible] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : !document.hidden,
+  );
+  const [referralFromUrl] = useState<string>(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get('ref') || '';
+      return /^[a-zA-Z0-9_]{3,20}$/.test(ref) ? ref : '';
+    } catch {
+      return '';
+    }
+  });
+  const [playtimeBannerMinutes, setPlaytimeBannerMinutes] = useState<number | null>(null);
+  const [afkOverlayVisible, setAfkOverlayVisible] = useState(false);
+  const lastInteractionRef = useRef<number>(Date.now());
+  const sessionStartRef = useRef<number>(Date.now());
+  const lastBreakPromptRef = useRef<number>(0);
+  const lastAutoCloudSyncRef = useRef<number>(0);
+  const frameTimeSamplesRef = useRef<number[]>([]);
+  const hudRefreshHzRef = useRef<number>(webSettings.hudRefreshHz);
+  const lastHudUiCommitRef = useRef<number>(0);
+  const showPerfGraphRef = useRef<boolean>(webSettings.showPerfGraph);
+  const hudRef = useRef(hud);
+  const rpgSaveRef = useRef(rpgSave);
+  const pendingPlaySecondsRef = useRef<number>(0);
+  hudRef.current = hud;
+  rpgSaveRef.current = rpgSave;
+  showPerfGraphRef.current = webSettings.showPerfGraph;
+
+  const pushActivity = useCallback((kind: ActivityLogEntry['kind'], message: string) => {
+    setActivityLog((prev) => [
+      { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), kind, message },
+      ...prev.slice(0, 24),
+    ]);
   }, []);
+
+  const showToast = useCallback(
+    (msg: string) => {
+      setToastMsg(msg);
+      setAriaAnnouncement(msg);
+      pushActivity('system', msg);
+    },
+    [pushActivity],
+  );
+
+  const updateWebSettings = useCallback((patch: Partial<WebPlatformSettings>) => {
+    setWebSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveWebSettings(next);
+      applyWebThemeToDom(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    applyWebThemeToDom(webSettings);
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', window.location.origin + window.location.pathname);
+  }, [webSettings]);
+
+  const refreshPortalBootstrap = useCallback(async () => {
+    try {
+      const boot = await PortalApi.getBootstrap();
+      setPortalBootstrap(boot);
+    } catch {
+      // Offline or local-only mode gracefully skips
+    }
+  }, []);
+
+  const openAuthModal = useCallback((mode: 'register' | 'login' | 'profile') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  }, []);
+
+  const applyCloudSaveToClient = useCallback(
+    (slot: CloudSaveSlotClient) => {
+      try {
+        const persisted = persistRpgSaveState(slot.rpgSave as unknown as PlayerRpgSaveState);
+        setRpgSave(persisted);
+        engineRef.current?.switchCharacter(persisted.activeCharacterId);
+        engineRef.current?.setGraphicsQuality(persisted.settings.quality);
+        engineRef.current?.setTimeOfDay(persisted.settings.timeOfDay);
+        engineRef.current?.setAutoBattle(persisted.settings.autoBattle);
+        engineRef.current?.setPlayerImmortal(persisted.settings.playerImmortal);
+        setQuality(persisted.settings.quality);
+        setTimeOfDay(persisted.settings.timeOfDay);
+        showToast('Đã đồng bộ & áp dụng Cloud Save mới nhất vào game!');
+      } catch {
+        showToast('Không thể áp dụng gói Cloud Save này.');
+      }
+    },
+    [showToast],
+  );
+
+  const handleToggleTurbo200 = useCallback(() => {
+    const next = !turbo200Fps;
+    setTurbo200Fps(next);
+    try {
+      window.localStorage.setItem('omega_turbo_200fps_v1', next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    engineRef.current?.setTurbo200Fps(next);
+    showToast(
+      next
+        ? 'Đã bật Turbo 200 FPS: Render trực tiếp + bộ điều tốc khung hình <5ms!'
+        : 'Đã tắt Turbo 200 FPS: Khôi phục đầy đủ hiệu ứng Bloom & bóng gốc.',
+    );
+  }, [turbo200Fps, showToast]);
+
+  useEffect(() => {
+    hudRefreshHzRef.current = webSettings.hudRefreshHz;
+  }, [webSettings.hudRefreshHz]);
+
+  // Smart Background Power Saver (Reduces React UI churn & playtime counter while tab hidden)
+  useEffect(() => {
+    const onVis = () => {
+      setPageVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // Hydrate Online Portal Bootstrap, Existing Session & ?player=@handle Deep Link on Mount
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const playerParam = new URLSearchParams(window.location.search).get('player')?.replace(/^@/, '') || '';
+        const [boot, me, linked] = await Promise.all([
+          PortalApi.getBootstrap().catch(() => null),
+          PortalApi.getMe().catch(() => null),
+          /^[a-zA-Z0-9_]{3,20}$/.test(playerParam)
+            ? PortalApi.getPlayerByHandle(playerParam).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (!alive) return;
+        if (boot) setPortalBootstrap(boot);
+        if (me?.user) {
+          setCurrentUser(me.user);
+          setCloudSaveSlot(me.saveSlot);
+        }
+        if (linked?.player) {
+          setTitleScreenOpen(false);
+          setDeepLinkProfile(linked.player);
+        }
+      } catch {
+        // Ignore offline boot
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Offline-to-Online Auto Sync Queue & Optimistic Revision Cloud Backup
+  useEffect(() => {
+    if (!currentUser || !pageVisible) return;
+    const now = Date.now();
+    if (now - lastAutoCloudSyncRef.current < 25_000) return;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!webSettings.pendingCloudSync) {
+        updateWebSettings({ pendingCloudSync: true });
+      }
+      return;
+    }
+
+    lastAutoCloudSyncRef.current = now;
+    void PortalApi.syncSave(rpgSave, career, { expectedRevision: cloudSaveSlot?.revision })
+      .then((res) => {
+        setCloudSaveSlot(res.saveSlot);
+        if (webSettings.pendingCloudSync) {
+          updateWebSettings({ pendingCloudSync: false });
+        }
+      })
+      .catch((err) => {
+        if (err instanceof CloudSyncConflictError) {
+          setCloudSaveSlot(err.serverSlot);
+          showToast(
+            `Cloud Save có phiên bản mới hơn (#${err.serverRevision}) từ thiết bị khác — mở Hồ Sơ để xử lý!`,
+          );
+          return;
+        }
+        if (!webSettings.pendingCloudSync) {
+          updateWebSettings({ pendingCloudSync: true });
+        }
+      });
+  }, [
+    currentUser,
+    pageVisible,
+    cloudSaveSlot?.revision,
+    rpgSave,
+    career,
+    webSettings.pendingCloudSync,
+    updateWebSettings,
+    showToast,
+  ]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (!currentUser) return;
+      void refreshPortalBootstrap();
+      if (!webSettings.pendingCloudSync) return;
+      void PortalApi.syncSave(rpgSave, career, { expectedRevision: cloudSaveSlot?.revision })
+        .then((res) => {
+          setCloudSaveSlot(res.saveSlot);
+          updateWebSettings({ pendingCloudSync: false });
+          showToast('Đã có mạng trở lại — tự động đồng bộ Cloud Save thành công!');
+        })
+        .catch((err) => {
+          if (err instanceof CloudSyncConflictError) {
+            setCloudSaveSlot(err.serverSlot);
+          }
+        });
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [
+    currentUser,
+    cloudSaveSlot?.revision,
+    rpgSave,
+    career,
+    hud.characterName,
+    hud.mapName,
+    hud.speedKmh,
+    webSettings.pendingCloudSync,
+    updateWebSettings,
+    refreshPortalBootstrap,
+    showToast,
+  ]);
+
+  // Healthy Playtime Reminder & AFK Screen-Saver Guard
+  useEffect(() => {
+    const bumpInteraction = () => {
+      lastInteractionRef.current = Date.now();
+    };
+    window.addEventListener('mousemove', bumpInteraction, { passive: true });
+    window.addEventListener('keydown', bumpInteraction, { passive: true });
+    window.addEventListener('pointerdown', bumpInteraction, { passive: true });
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      if (
+        !titleScreenOpen &&
+        webSettings.playtimeReminderMinutes > 0 &&
+        webSettings.notifications.breakReminder
+      ) {
+        const elapsedMin = Math.floor((now - sessionStartRef.current) / 60_000);
+        if (
+          elapsedMin >= webSettings.playtimeReminderMinutes &&
+          elapsedMin - lastBreakPromptRef.current >= webSettings.playtimeReminderMinutes
+        ) {
+          lastBreakPromptRef.current = elapsedMin;
+          setPlaytimeBannerMinutes(elapsedMin);
+        }
+      }
+      if (
+        !titleScreenOpen &&
+        openModal === 'none' &&
+        !authModalOpen &&
+        !commandPaletteOpen &&
+        webSettings.afkGuardMinutes > 0
+      ) {
+        const idleMs = now - lastInteractionRef.current;
+        if (idleMs >= webSettings.afkGuardMinutes * 60_000) {
+          setAfkOverlayVisible(true);
+        }
+      }
+    }, 15_000);
+    return () => {
+      window.removeEventListener('mousemove', bumpInteraction);
+      window.removeEventListener('keydown', bumpInteraction);
+      window.removeEventListener('pointerdown', bumpInteraction);
+      window.clearInterval(id);
+    };
+  }, [
+    titleScreenOpen,
+    openModal,
+    authModalOpen,
+    commandPaletteOpen,
+    webSettings.playtimeReminderMinutes,
+    webSettings.afkGuardMinutes,
+    webSettings.notifications.breakReminder,
+  ]);
+
+  // Live Browser Document Title Updater
+  useEffect(() => {
+    if (recording) {
+      document.title = `[REC ${recordSeconds}s] ${hud.characterName} — Omega Realm 3D`;
+    } else if (titleScreenOpen) {
+      document.title = 'Omega Realm 3D — Đại Chiến Thần Thoại 3D WebGL';
+    } else {
+      document.title = `${hud.characterName} Lv.${hud.level} · ${hud.mapName} — Omega Realm 3D`;
+    }
+  }, [recording, recordSeconds, titleScreenOpen, hud.characterName, hud.level, hud.mapName]);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -395,6 +779,26 @@ function GameAppInner() {
 
     const engine = new GameEngine(mount, DEFAULT_APPEARANCE, {
       onHudUpdate: (snapshot) => {
+        if (showPerfGraphRef.current) {
+          const ft =
+            typeof snapshot.frameTimeMs === 'number' && snapshot.frameTimeMs > 0
+              ? snapshot.frameTimeMs
+              : snapshot.fps > 0
+                ? 1000 / snapshot.fps
+                : 16.7;
+          const samples = frameTimeSamplesRef.current;
+          samples.push(ft);
+          if (samples.length > 120) {
+            samples.shift();
+          }
+        }
+        const nowMs = performance.now();
+        const targetHz = document.hidden ? 4 : hudRefreshHzRef.current;
+        const minIntervalMs = targetHz >= 60 ? 0 : 1000 / targetHz;
+        if (minIntervalMs > 0 && nowMs - lastHudUiCommitRef.current < minIntervalMs) {
+          return;
+        }
+        lastHudUiCommitRef.current = nowMs;
         setHud(snapshot);
         if (snapshot.quality) {
           setQuality((prev) => (prev === snapshot.quality ? prev : snapshot.quality!));
@@ -410,6 +814,11 @@ function GameAppInner() {
       onEnemyDefeated: (kind, xp, gold, name) => {
         showToast(`Đã hạ ${name} (+${xp} XP · +${gold} Vàng)`);
         setRpgSave({ ...engine.getRpgSaveState() });
+        setCareer((prev) => ({
+          ...prev,
+          killsMonsters: prev.killsMonsters + 1,
+          killsBosses: kind === 'boss' ? prev.killsBosses + 1 : prev.killsBosses,
+        }));
         setQuests((prev) =>
           prev.map((q) => {
             if (q.completed || q.targetType !== kind) return q;
@@ -428,6 +837,37 @@ function GameAppInner() {
 
     engineRef.current = engine;
     engine.setOnBattleDialogueSubtitle((sub) => setBattleSub(sub));
+
+    // Hydrate Deep-Link URL parameters (?map=...&hero=...&seed=...&quality=...&turbo=1) safely
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qParam = params.get('quality') as GraphicsQuality | null;
+      if (qParam && ['low', 'medium', 'high', 'ultra', 'cinematic'].includes(qParam)) {
+        engine.setGraphicsQuality(qParam);
+        setQuality(qParam);
+      }
+      const turboParam = params.get('turbo');
+      const savedTurbo = window.localStorage.getItem('omega_turbo_200fps_v1') === '1';
+      if (turboParam === '1' || (turboParam !== '0' && savedTurbo)) {
+        engine.setTurbo200Fps(true);
+        setTurbo200Fps(true);
+      }
+      const mapParam = params.get('map') as BattlefieldMapId | null;
+      if (mapParam) {
+        engine.switchMap(mapParam);
+      }
+      const heroParam = params.get('hero');
+      if (heroParam && CHARACTER_DATABASE.some((c) => c.id === heroParam)) {
+        engine.switchCharacter(heroParam);
+      }
+      const seedParam = Number(params.get('seed'));
+      if (Number.isFinite(seedParam) && seedParam > 0) {
+        engine.regenerateWorld(seedParam);
+      }
+    } catch {
+      // Ignore malformed deep-link params
+    }
+
     setRpgSave({ ...engine.getRpgSaveState() });
     setSceneNodes(engine.getSceneSummary());
 
@@ -436,6 +876,115 @@ function GameAppInner() {
       engineRef.current = null;
     };
   }, [showToast]);
+
+  const handleCaptureScreenshot = useCallback(
+    (hideHud: boolean) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const doSnap = () => {
+        const dataUrl = engine.captureScreenshotDataUrl();
+        if (!dataUrl) {
+          showToast('Không thể chụp ảnh WebGL lúc này.');
+          return;
+        }
+        const item: GameScreenshotItem = {
+          id: `${Date.now()}`,
+          createdAt: Date.now(),
+          dataUrl,
+          heroName: hud.characterName,
+          mapName: hud.mapName,
+          withoutHud: hideHud,
+        };
+        setScreenshots((prev) => {
+          const next = [item, ...prev].slice(0, 12);
+          saveScreenshots(next);
+          return next;
+        });
+        setCareer((prev) => {
+          const next = { ...prev, screenshotsTaken: prev.screenshotsTaken + 1 };
+          saveCareerStats(next);
+          return next;
+        });
+        pushActivity('media', `Đã chụp ảnh Photo Mode (${hud.mapName})`);
+        showToast('Đã chụp ảnh chiến trường! Xem & tải trong Cổng Game → Ảnh Chụp.');
+      };
+      if (hideHud) {
+        setDockCollapsed(true);
+        window.requestAnimationFrame(() => {
+          doSnap();
+          window.setTimeout(() => setDockCollapsed(false), 180);
+        });
+      } else {
+        doSnap();
+      }
+    },
+    [hud.characterName, hud.mapName, pushActivity, showToast],
+  );
+
+  // Career stats playtime, FPS sparkline & achievement unlock watcher (ref-backed, zero per-second churn)
+  useEffect(() => {
+    const flushCareer = (forceSave: boolean) => {
+      const snap = hudRef.current;
+      const saveSnap = rpgSaveRef.current;
+      const addSec = pendingPlaySecondsRef.current;
+      pendingPlaySecondsRef.current = 0;
+      setCareer((prev) => {
+        const hasNewMap = !prev.mapsVisited.includes(snap.mapId);
+        const hasNewHero = !prev.heroesPlayed.includes(snap.characterId);
+        const hasNewLvl = snap.level > prev.highestLevel;
+        const hasNewSpeed = snap.speedKmh > prev.highestSpeedKmh;
+        if (!forceSave && addSec === 0 && !hasNewMap && !hasNewHero && !hasNewLvl && !hasNewSpeed) {
+          return prev;
+        }
+        const next: CareerStatsState = {
+          ...prev,
+          totalPlaySeconds: prev.totalPlaySeconds + addSec,
+          highestLevel: Math.max(prev.highestLevel, snap.level),
+          highestSpeedKmh: Math.max(prev.highestSpeedKmh, snap.speedKmh),
+          mapsVisited: hasNewMap ? [...prev.mapsVisited, snap.mapId] : prev.mapsVisited,
+          heroesPlayed: hasNewHero ? [...prev.heroesPlayed, snap.characterId] : prev.heroesPlayed,
+        };
+        const newlyUnlocked: string[] = [];
+        for (const ach of ACHIEVEMENTS_CATALOG) {
+          if (next.unlockedAchievementIds.includes(ach.id)) continue;
+          const p = ach.progress(next, saveSnap);
+          if (p.cur >= p.target) newlyUnlocked.push(ach.id);
+        }
+        if (newlyUnlocked.length > 0) {
+          next.unlockedAchievementIds = [...next.unlockedAchievementIds, ...newlyUnlocked];
+          const first = ACHIEVEMENTS_CATALOG.find((a) => a.id === newlyUnlocked[0]);
+          if (first) showToast(`Mở khóa Thành Tựu: ${first.titleVi} (${first.rewardTitle})!`);
+        }
+        if (forceSave || newlyUnlocked.length > 0 || hasNewMap || hasNewHero) {
+          saveCareerStats(next);
+        }
+        return next;
+      });
+    };
+
+    const id = window.setInterval(() => {
+      if (!pageVisible) return;
+      if (showPerfGraphRef.current) {
+        setFpsHistory((prev) => [...prev.slice(-31), hudRef.current.fps]);
+        if (frameTimeSamplesRef.current.length > 0) {
+          setFpsHistoryMs([...frameTimeSamplesRef.current]);
+        }
+      }
+      if (titleScreenOpen) return;
+      pendingPlaySecondsRef.current += 1;
+      if (pendingPlaySecondsRef.current >= 15) {
+        flushCareer(true);
+      }
+    }, 1000);
+    const onUnload = () => {
+      if (pendingPlaySecondsRef.current > 0) flushCareer(true);
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [pageVisible, showToast, titleScreenOpen]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -470,20 +1019,56 @@ function GameAppInner() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
+        e.preventDefault();
+        setCommandPaletteOpen((v) => !v);
+        return;
+      }
+      if (e.code === 'Escape') {
+        if (afkOverlayVisible) {
+          setAfkOverlayVisible(false);
+          return;
+        }
+        if (commandPaletteOpen) {
+          setCommandPaletteOpen(false);
+          return;
+        }
+        if (authModalOpen) {
+          setAuthModalOpen(false);
+          return;
+        }
+        if (openModal !== 'none') {
+          setOpenModal('none');
+          return;
+        }
+        setActivityFeedOpen(false);
+        return;
+      }
+      if (commandPaletteOpen || authModalOpen) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
       if (e.code === 'KeyH') {
         setDockCollapsed((prev) => !prev);
       } else if (e.code === 'KeyK') {
         setOpenModal((m) => (m === 'skills' ? 'none' : 'skills'));
       } else if (e.code === 'KeyL') {
         setOpenModal((m) => (m === 'movement' ? 'none' : 'movement'));
-      } else if (e.code === 'Escape') {
-        setOpenModal('none');
+      } else if (e.code === 'F1' || e.code === 'F2') {
+        e.preventDefault();
+        setHubInitialTab(e.code === 'F1' ? 'controls' : 'overview');
+        setOpenModal((m) => (m === 'hub' ? 'none' : 'hub'));
+      } else if (e.code === 'F9') {
+        e.preventDefault();
+        handleCaptureScreenshot(false);
+      } else if (e.code === 'F11') {
+        e.preventDefault();
+        void toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [handleCaptureScreenshot, toggleFullscreen, afkOverlayVisible, commandPaletteOpen, authModalOpen, openModal]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -562,6 +1147,11 @@ function GameAppInner() {
             setExportedVideo((prev) => (prev?.url === url ? null : prev));
             exportedUrlTimerRef.current = null;
           }, 180_000);
+          setCareer((prev) => {
+            const next = { ...prev, videosExported: prev.videosExported + 1 };
+            saveCareerStats(next);
+            return next;
+          });
           showToast(
             `Đã xuất ${filename} (${status.estimatedSizeMb} MB · ${modeNote})! Nếu chưa tự tải, bấm nút "Tải xuống ngay"!`,
           );
@@ -703,6 +1293,9 @@ function GameAppInner() {
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#0b0e14]">
+      <div className="sr-only" aria-live="polite">
+        {ariaAnnouncement}
+      </div>
       <div ref={mountRef} className="w-full h-full cursor-crosshair" />
 
       {/* Subtle High-Speed Peripheral Motion Vignette */}
@@ -829,7 +1422,10 @@ function GameAppInner() {
       {!dockCollapsed && (
         <>
           {/* Top-Left Silkroad Bronze-Gold Player Frame & 5-Orb Berserk Gauge */}
-          <div className="pointer-events-none fixed top-3.5 left-3.5 z-20 w-[336px] sro-panel rounded-lg p-3">
+          <div
+            className="pointer-events-none fixed top-3.5 left-3.5 z-20 w-[336px] sro-panel rounded-lg p-3"
+            style={{ transform: `scale(${webSettings.hudScale})`, transformOrigin: 'top left' }}
+          >
             <div className="flex items-start gap-2.5">
               <div className="shrink-0 w-10 h-10 rounded-full border-2 border-[#c8a55b] bg-[#1a140d] flex flex-col items-center justify-center shadow-inner">
                 <span className="text-[9px] leading-none text-[#b9aa8a]">Cấp</span>
@@ -962,9 +1558,40 @@ function GameAppInner() {
               </div>
               <div className="flex items-center justify-between font-mono-tabular text-[#a99a7c]">
                 <span>ATK {formatCombatStat(hud.attackPower)} · Đại lục 7km</span>
-                <span className="text-emerald-300 font-bold">
+                <span
+                  className={`font-bold ${
+                    (hud.capacityFps ?? 285) >= 200
+                      ? 'text-emerald-300'
+                      : (hud.capacityFps ?? 285) >= 120
+                        ? 'text-amber-300'
+                        : 'text-rose-300'
+                  }`}
+                  title="Display FPS thực từ trình duyệt · Engine Cap FPS đo từ CPU+GL frame time · 1% Low thực tế"
+                >
                   {hud.fps} FPS · ~{hud.capacityFps ?? 285} cap ({hud.frameTimeMs ?? 3.5}ms)
                 </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-0.5 font-mono-tabular text-[10px]">
+                <span className="text-[#9e8f72]">
+                  1% Low <span className="text-[#e8dcc0] font-semibold">{hud.low1PctFps ?? hud.fps}</span> · P99{' '}
+                  <span className="text-[#e8dcc0] font-semibold">{hud.frameP99Ms ?? hud.frameTimeMs ?? 3.5}ms</span>
+                  {turbo200Fps && (hud.turboRenderScale ?? 1) < 0.99
+                    ? ` · Scale ${Math.round((hud.turboRenderScale ?? 1) * 100)}%`
+                    : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleTurbo200}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold transition-colors ${
+                    turbo200Fps
+                      ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/30'
+                      : 'bg-[#1c1610] border-[#8a7243]/50 text-[#e8d5ab] hover:border-amber-400/60 hover:text-amber-200'
+                  }`}
+                  title="Bật chế độ Turbo 200 FPS: bỏ qua đa lớp EffectComposer/Bloom, bật bộ điều tốc động <5ms/frame, tối ưu bóng & nước, giữ nguyên toàn bộ cơ chế đánh/di chuyển"
+                >
+                  <Zap className={`w-2.5 h-2.5 ${turbo200Fps ? 'text-emerald-300' : 'text-amber-300'}`} />
+                  {turbo200Fps ? 'Turbo 200: BẬT' : 'Turbo 200'}
+                </button>
               </div>
             </div>
           </div>
@@ -1462,6 +2089,93 @@ function GameAppInner() {
                 <MessageSquare className="w-3.5 h-3.5 text-rose-300" />
                 <span>Thoại 21.5K</span>
               </button>
+
+              <button
+                onClick={() => {
+                  setHubInitialTab('portal_home');
+                  setOpenModal((m) => (m === 'hub' ? 'none' : 'hub'));
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#c8a55b]/80 bg-[#2a2012]/95 hover:bg-[#3d2e18] text-xs font-bold text-[#f3d58a] transition-colors whitespace-nowrap"
+                title="Trung tâm Cổng Game, Online, BXH, Sao lưu & Cài đặt [F1/F2]"
+              >
+                <Crown className="w-3.5 h-3.5 text-[#f3d58a]" />
+                <span>{webT.gameHubBtn} [F1]</span>
+              </button>
+              <button
+                onClick={() => openAuthModal(currentUser ? 'profile' : 'register')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-bold transition-colors whitespace-nowrap ${
+                  currentUser
+                    ? 'border-emerald-400/70 bg-[#10261b]/95 hover:bg-[#173626] text-emerald-200'
+                    : 'border-[#c8a55b] bg-[#c8a55b] hover:bg-[#d8b467] text-[#140f09]'
+                }`}
+                title={currentUser ? `Tài khoản @${currentUser.handle} · Cloud Save` : 'Đăng ký / Đăng nhập tài khoản Online'}
+              >
+                {currentUser ? (
+                  <>
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>@{webSettings.streamerMode ? '***' : currentUser.handle}</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Đăng Ký</span>
+                  </>
+                )}
+              </button>
+              {webSettings.pendingCloudSync && (
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-amber-400/70 bg-[#2a1d0f]/95 text-[10px] font-bold text-amber-200 whitespace-nowrap"
+                  title="Đang chờ mạng để đẩy Cloud Save"
+                >
+                  <Cloud className="w-3 h-3" /> Chờ Sync
+                </span>
+              )}
+              <button
+                onClick={() => setCommandPaletteOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-[#8a7243]/80 bg-[#181410]/95 hover:bg-[#272018] text-xs font-semibold text-[#f3d58a] transition-colors whitespace-nowrap"
+                title="Tìm nhanh Tướng, Boss, Đại lục, Cổng Web [Ctrl+K]"
+                aria-label="Tìm nhanh [Ctrl+K]"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Ctrl+K</span>
+              </button>
+              <button
+                onClick={() => handleCaptureScreenshot(false)}
+                className="p-1.5 rounded-md border border-[#8a7243]/80 bg-[#181410]/95 hover:bg-[#272018] text-sky-300 transition-colors"
+                title={webT.photoBtn}
+                aria-label={webT.photoBtn}
+              >
+                <Camera className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setActivityFeedOpen((v) => !v)}
+                className={`p-1.5 rounded-md border transition-colors ${
+                  activityFeedOpen
+                    ? 'border-[#f3d58a] bg-[#332717] text-[#f3d58a]'
+                    : 'border-[#8a7243]/80 bg-[#181410]/95 hover:bg-[#272018] text-[#efe6cf]'
+                }`}
+                title="Nhật ký chiến trường"
+                aria-label="Nhật ký chiến trường"
+              >
+                <Bell className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => void toggleFullscreen()}
+                className="p-1.5 rounded-md border border-[#8a7243]/80 bg-[#181410]/95 hover:bg-[#272018] text-[#efe6cf] transition-colors"
+                title={isFullscreen ? webT.fullscreenExit : webT.fullscreenEnter}
+                aria-label={isFullscreen ? webT.fullscreenExit : webT.fullscreenEnter}
+              >
+                {isFullscreen ? <Minimize2 className="w-4 h-4 text-amber-300" /> : <Maximize2 className="w-4 h-4 text-[#f3d58a]" />}
+              </button>
+              <PWAInstallButton t={webT} compact />
+              <button
+                onClick={() => setReflexOpen(true)}
+                className="px-2.5 py-1.5 rounded-md border border-emerald-500/80 bg-[#122218]/95 hover:bg-[#1a3825] text-emerald-300 text-xs font-bold transition-colors flex items-center gap-1.5 shadow-lg shadow-emerald-950/40"
+                title="Minecraft-Reflex AntiLag & Frame Warp Setup"
+              >
+                <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Reflex</span>
+              </button>
             </div>
 
             {/* Compact Live Audio Director Readout */}
@@ -1489,7 +2203,26 @@ function GameAppInner() {
               </div>
             </button>
 
-            {hud.cameraMode !== 'multistream' && (
+            {webSettings.showPerfGraph && (
+              <PerformanceSparklineWidget
+                visible
+                fpsHistory={fpsHistory}
+                fps={hud.fps}
+                frameTimeMs={hud.frameTimeMs ?? 3.5}
+                drawCalls={hud.drawCalls}
+                triangles={hud.triangles}
+              />
+            )}
+
+            {activityFeedOpen && (
+              <ActivityFeedPopover
+                open
+                entries={activityLog}
+                onClose={() => setActivityFeedOpen(false)}
+              />
+            )}
+
+            {hud.cameraMode !== 'multistream' && webSettings.showMinimap && (
               <MinimapRadar
                 playerPos={hud.playerPos}
                 camYaw={hud.camYaw}
@@ -1554,8 +2287,11 @@ function GameAppInner() {
       )}
 
       {/* Movement Telemetry & Quick Controls (Bottom-Left) */}
-      {!dockCollapsed && hud.cameraMode !== 'multistream' && (
-        <div className="pointer-events-none fixed bottom-3.5 left-3.5 z-20 flex flex-col gap-1.5 max-w-[348px]">
+      {!dockCollapsed && hud.cameraMode !== 'multistream' && webSettings.showMovementDock && (
+        <div
+          className="pointer-events-none fixed bottom-3.5 left-3.5 z-20 flex flex-col gap-1.5 max-w-[348px]"
+          style={{ transform: `scale(${webSettings.hudScale})`, transformOrigin: 'bottom left' }}
+        >
           <div className="pointer-events-auto sro-panel rounded-lg p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -2252,6 +2988,352 @@ function GameAppInner() {
         onQualityChange={(q) => setQuality(q)}
         onToast={showToast}
       />
+
+      <MinecraftReflexOverlay
+        isOpen={reflexOpen}
+        onClose={() => setReflexOpen(false)}
+      />
+
+      {!dockCollapsed &&
+        !titleScreenOpen &&
+        openModal === 'none' &&
+        (webSettings.touchControlsMode === 'on' ||
+          (webSettings.touchControlsMode === 'auto' &&
+            typeof window !== 'undefined' &&
+            Boolean(window.matchMedia?.('(pointer: coarse)').matches))) && (
+          <VirtualTouchOverlay visible engine={engineRef.current} />
+        )}
+
+      <OfflineStatusBanner message={webT.offlineBanner} />
+
+      {/* Global Maintenance / Live Server Operations Banner inside HUD */}
+      {!titleScreenOpen && !dockCollapsed && portalBootstrap?.maintenance?.active && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 max-w-lg sro-panel rounded-lg px-4 py-2 border border-amber-400/70 bg-[#251a0b]/95 shadow-xl flex items-center gap-2 text-xs text-amber-100">
+          <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+          <span>
+            <strong className="text-amber-300">{webT.maintenanceNotice}:</strong>{' '}
+            {portalBootstrap.maintenance.message}
+          </span>
+        </div>
+      )}
+
+      {/* Pinned Server Broadcast Ticker */}
+      {!titleScreenOpen &&
+        !dockCollapsed &&
+        webSettings.notifications.events &&
+        (() => {
+          const pinned = portalBootstrap?.announcements.find(
+            (a) => a.pinned && !webSettings.dismissedAnnouncementIds.includes(a.id),
+          );
+          if (!pinned) return null;
+          return (
+            <div className="fixed bottom-24 right-3.5 z-30 max-w-sm sro-panel rounded-lg px-3 py-2 border border-amber-400/60 bg-[#1c150c]/95 shadow-xl flex items-start gap-2.5 text-xs">
+              <Megaphone className="w-4 h-4 text-[#f3d58a] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-[#f3d58a] truncate">{pinned.title}</div>
+                <div className="text-[11px] text-[#efe6cf]/90 line-clamp-2 mt-0.5">{pinned.body}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updateWebSettings({
+                    dismissedAnnouncementIds: [...webSettings.dismissedAnnouncementIds, pinned.id],
+                  })
+                }
+                className="text-[10px] font-semibold text-[#cbb88f] hover:text-white px-1.5 py-0.5 rounded bg-white/5 shrink-0"
+              >
+                Ẩn
+              </button>
+            </div>
+          );
+        })()}
+
+      {/* Healthy Playtime Break Reminder */}
+      {playtimeBannerMinutes !== null && (
+        <div className="fixed top-16 right-3.5 z-40 max-w-xs sro-panel rounded-xl px-3.5 py-3 border border-emerald-400/70 bg-[#0d1d18]/95 shadow-2xl text-xs">
+          <div className="flex items-center gap-2 font-bold text-emerald-300">
+            <Clock className="w-4 h-4" />
+            Nhắc Nghỉ Ngơi ({playtimeBannerMinutes} phút)
+          </div>
+          <p className="text-[11px] text-[#efe6cf]/90 mt-1">
+            Bạn đã chiến đấu liên tục {playtimeBannerMinutes} phút. Hãy đứng dậy thư giãn mắt 2 phút để giữ phong độ tốt nhất!
+          </p>
+          <div className="mt-2 flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPlaytimeBannerMinutes(null)}
+              className="px-2.5 py-1 rounded bg-emerald-500 text-slate-950 font-bold text-[11px]"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* First-Visit Storage / Cookie Consent Banner */}
+      {!webSettings.cookieConsentAccepted && (
+        <div className="fixed bottom-3.5 right-3.5 z-[85] max-w-sm sro-panel rounded-xl p-3.5 border border-[#c8a55b]/70 bg-[#120e0a]/96 shadow-2xl text-xs">
+          <div className="font-bold text-[#f3d58a]">Quyền Lưu Trữ & Đồng Bộ Omega Realm 3D</div>
+          <p className="text-[11px] text-[#cbb88f] mt-1 leading-relaxed">
+            Website sử dụng bộ nhớ trình duyệt (LocalStorage / IndexedDB) để lưu tiến trình RPG và cookie phiên bảo mật HttpOnly khi bạn đăng nhập Online.
+          </p>
+          <div className="mt-2.5 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTitleScreenOpen(false);
+                setHubInitialTab('legal');
+                setOpenModal('hub');
+              }}
+              className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-[11px] text-[#d5c39c]"
+            >
+              Chính Sách
+            </button>
+            <button
+              type="button"
+              onClick={() => updateWebSettings({ cookieConsentAccepted: true })}
+              className="px-3 py-1 rounded bg-[#c8a55b] hover:bg-[#d8b467] text-[#140f09] font-bold text-[11px] whitespace-nowrap"
+            >
+              Đồng Ý & Tiếp Tục
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* AFK Screen-Saver Guard Overlay */}
+      {afkOverlayVisible && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            lastInteractionRef.current = Date.now();
+            setAfkOverlayVisible(false);
+          }}
+          className="fixed inset-0 z-[95] bg-[#07090e]/88 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center cursor-pointer"
+        >
+          <div className="sro-panel rounded-2xl border border-[#c8a55b]/70 p-6 max-w-md space-y-2">
+            <div className="font-display text-2xl font-bold text-[#f3d58a]">Chế Độ Bảo Vệ Màn Hình (AFK Guard)</div>
+            <p className="text-xs text-[#cbb88f]">
+              {hud.characterName} Lv.{hud.level} · {hud.mapName} — Tự động kích hoạt sau {webSettings.afkGuardMinutes} phút không thao tác.
+            </p>
+            <div className="pt-2">
+              <span className="inline-block px-4 py-2 rounded-lg bg-[#c8a55b] text-[#140f09] text-xs font-bold">
+                Nhấn bất kỳ vị trí nào hoặc [Esc] để quay lại chiến trường
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {titleScreenOpen && (
+        <PortalTitleScreen
+          open
+          saveState={rpgSave}
+          career={career}
+          heroName={hud.characterName}
+          mapName={hud.mapName}
+          language={webSettings.language}
+          skipNextTime={webSettings.skipTitleScreen}
+          hasUnreadPatch={webSettings.lastSeenPatchVersion !== PATCH_NOTES[0]?.version}
+          currentUser={currentUser}
+          bootstrap={portalBootstrap}
+          t={webT}
+          onEnterGame={() => {
+            engineRef.current?.unlockAudio();
+            setTitleScreenOpen(false);
+          }}
+          onOpenQuickTour={() => {
+            engineRef.current?.unlockAudio();
+            setTitleScreenOpen(false);
+            setHubInitialTab('achievements');
+            setOpenModal('hub');
+          }}
+          onOpenPatchNotes={() => {
+            setTitleScreenOpen(false);
+            setHubInitialTab('news');
+            setOpenModal('hub');
+          }}
+          onOpenOnlinePortal={() => {
+            setTitleScreenOpen(false);
+            setHubInitialTab('portal_home');
+            setOpenModal('hub');
+          }}
+          onOpenAuth={(mode) => openAuthModal(mode)}
+          onToggleSkipNextTime={(val) => updateWebSettings({ skipTitleScreen: val })}
+          onToggleLanguage={(lng: WebLang) => updateWebSettings({ language: lng })}
+        />
+      )}
+
+      {openModal === 'hub' && (
+        <WebGameHubModal
+          open
+          initialTab={hubInitialTab}
+          onClose={() => setOpenModal('none')}
+          hud={hud}
+          saveState={rpgSave}
+          career={career}
+          hallOfFame={hallOfFame}
+          screenshots={screenshots}
+          settings={webSettings}
+          quality={quality}
+          isFullscreen={isFullscreen}
+          muted={muted}
+          currentUser={currentUser}
+          bootstrap={portalBootstrap}
+          t={webT}
+          fpsHistoryMs={fpsHistoryMs}
+          onUpdateSettings={updateWebSettings}
+          onApplyQualityPreset={(q) => {
+            setQuality(q);
+            engineRef.current?.setGraphicsQuality(q);
+            showToast(`Đã đổi mức đồ họa: ${q.toUpperCase()}`);
+          }}
+          onToggleMute={() => {
+            const next = !muted;
+            setMuted(next);
+            if (engineRef.current) {
+              engineRef.current.audio.muted = next;
+              engineRef.current.voice.setMuted(next);
+              if (!next) engineRef.current.unlockAudio();
+            }
+          }}
+          onOpenAuth={openAuthModal}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onRefreshBootstrap={() => void refreshPortalBootstrap()}
+          onUserUpdated={(user) => setCurrentUser(user)}
+          onCaptureScreenshot={handleCaptureScreenshot}
+          onDeleteScreenshot={(id) => {
+            setScreenshots((prev) => {
+              const next = prev.filter((s) => s.id !== id);
+              saveScreenshots(next);
+              return next;
+            });
+          }}
+          onRecordHallOfFame={() => {
+            const entry: HallOfFameEntry = {
+              id: `${Date.now()}`,
+              recordedAt: Date.now(),
+              heroName: hud.characterName,
+              level: rpgSave.level,
+              defeatedBosses: rpgSave.defeatedBossIds.length,
+              completedScenarios: rpgSave.completedScenarioIds.length,
+              mapName: hud.mapName,
+              highestSpeedKmh: Math.max(career.highestSpeedKmh, hud.speedKmh),
+              gold: rpgSave.gold,
+            };
+            setHallOfFame((prev) => {
+              const next = [entry, ...prev].sort((a, b) => b.level - a.level || b.defeatedBosses - a.defeatedBosses);
+              saveHallOfFame(next);
+              return next;
+            });
+            showToast('Đã ghi danh kỷ lục chiến binh vào Bảng Danh Vọng!');
+          }}
+          onImportSaveSuccess={(newSave) => {
+            setRpgSave(newSave);
+            engineRef.current?.switchCharacter(newSave.activeCharacterId);
+            engineRef.current?.setGraphicsQuality(newSave.settings.quality);
+            setQuality(newSave.settings.quality);
+          }}
+          onToggleFullscreen={() => void toggleFullscreen()}
+          onOpenTitleScreen={() => setTitleScreenOpen(true)}
+          onOpenGameDrawer={(drawer) => {
+            if (drawer === 'inspector' && engineRef.current) {
+              setSceneNodes(engineRef.current.getSceneSummary());
+            }
+            if (drawer === 'audio' && engineRef.current) {
+              engineRef.current.unlockAudio();
+              setAudioSettings(engineRef.current.getAudioSettings());
+            }
+            setOpenModal(drawer);
+          }}
+          onToggleOnboardingStep={(stepId) => {
+            const cur = webSettings.onboardingSteps;
+            const nextSteps = cur.includes(stepId) ? cur.filter((x) => x !== stepId) : [...cur, stepId];
+            updateWebSettings({
+              onboardingSteps: nextSteps,
+              onboardingDone: nextSteps.length >= 5,
+            });
+          }}
+          onToast={showToast}
+          getCanvas={() => engineRef.current?.getCanvasElement() ?? null}
+        />
+      )}
+
+      {authModalOpen && (
+        <AuthRegistrationModal
+          open
+          initialMode={authModalMode}
+          currentUser={currentUser}
+          cloudSaveSlot={cloudSaveSlot}
+          rpgSave={rpgSave}
+          career={career}
+          streamerMode={webSettings.streamerMode}
+          initialReferralHandle={referralFromUrl}
+          onClose={() => setAuthModalOpen(false)}
+          onAuthSuccess={(user, saveSlot) => {
+            setCurrentUser(user);
+            if (saveSlot) setCloudSaveSlot(saveSlot);
+            void refreshPortalBootstrap();
+          }}
+          onPullCloudSave={applyCloudSaveToClient}
+          onLogout={() => {
+            setMemorySessionToken(null);
+            setCurrentUser(null);
+            setCloudSaveSlot(null);
+            setAuthModalOpen(false);
+            showToast('Đã đăng xuất tài khoản.');
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {commandPaletteOpen && (
+        <CommandPaletteModal
+          open
+          onClose={() => setCommandPaletteOpen(false)}
+          onOpenHubTab={(tab) => {
+            setTitleScreenOpen(false);
+            setHubInitialTab(tab);
+            setOpenModal('hub');
+          }}
+          onOpenGameDrawer={(drawer) => {
+            setTitleScreenOpen(false);
+            if (drawer === 'inspector' && engineRef.current) {
+              setSceneNodes(engineRef.current.getSceneSummary());
+            }
+            if (drawer === 'audio' && engineRef.current) {
+              engineRef.current.unlockAudio();
+              setAudioSettings(engineRef.current.getAudioSettings());
+            }
+            setOpenModal(drawer);
+          }}
+          onOpenAuth={(mode) => openAuthModal(mode)}
+          onSelectHero={(heroId) => {
+            setTitleScreenOpen(false);
+            handleSelectCharacter(heroId);
+          }}
+          onSelectMap={(mapId) => {
+            setTitleScreenOpen(false);
+            handleSelectMap(mapId);
+          }}
+        />
+      )}
+
+      {deepLinkProfile && (
+        <PlayerDeepLinkProfileModal
+          profile={deepLinkProfile}
+          myPowerScore={
+            currentUser?.powerScore ??
+            rpgSave.level * 1200 +
+              rpgSave.defeatedBossIds.length * 450 +
+              rpgSave.completedScenarioIds.length * 180
+          }
+          currentUser={currentUser}
+          onClose={() => setDeepLinkProfile(null)}
+          onUserUpdated={(user) => setCurrentUser(user)}
+          onToast={showToast}
+        />
+      )}
     </div>
   );
 }

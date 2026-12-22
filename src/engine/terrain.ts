@@ -386,6 +386,11 @@ export function createTerrainSystem(
   waterMesh.visible = mapConfig?.waterEnabled !== false;
   waterMesh.name = 'CrystalRiverWater';
 
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  waterMesh.matrixAutoUpdate = false;
+  waterMesh.updateMatrix();
+
   return {
     mesh,
     waterMesh,

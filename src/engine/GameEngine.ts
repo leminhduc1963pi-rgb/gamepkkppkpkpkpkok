@@ -229,6 +229,10 @@ export class GameEngine {
   private readonly _zeroVec = new THREE.Vector3();
   private readonly _heroColorCache = new WeakMap<FighterRuntime, { primary: number; accent: number; aura: number }>();
   private readonly _lodOrder: Array<{ f: FighterRuntime; distSq: number }> = [];
+  private readonly _nearbyFightersPool: Array<{ f: FighterRuntime; dSq: number }> = [];
+  private readonly _streamScorePool: Array<{ f: FighterRuntime; heat: number }> = [];
+  private readonly _top10Pool: FighterRuntime[] = [];
+  private readonly _ambientAlivePool: FighterRuntime[] = [];
   private fighters: FighterRuntime[] = [];
   private playerFighter!: FighterRuntime;
 
@@ -331,6 +335,13 @@ export class GameEngine {
   private currentFps = 60;
   private currentFrameTimeMs = 3.5;
   private currentCapacityFps = 285;
+  private currentLow1PctFps = 60;
+  private currentFrameP99Ms = 4.0;
+  private readonly _frameMsRing = new Float32Array(120);
+  private readonly _frameMsSortBuf = new Float32Array(120);
+  private _frameMsRingIdx = 0;
+  private _frameMsRingCount = 0;
+  private _turbo200Enabled = false;
   private autoCamTimer = 0;
   private nextAutoCamSwitchSec = 20;
   private autoCamAngleIdx = 0;
@@ -633,6 +644,19 @@ export class GameEngine {
       onShake: (intensity, duration) => this.triggerShake(intensity, duration),
       onPlaySfx: (kind, worldPos) => this.dispatchSfx(kind, worldPos),
       onWeaponAudio: (caster, event, worldPos, opts) => {
+        // Restore 24m distance culling & throttling for distant AI swing-only sounds to eliminate main-thread WebAudio flood
+        const isSwingOnly =
+          event === 'light_attack' ||
+          event === 'fast_swing' ||
+          event === 'powerful_swing' ||
+          event === 'heavy_attack' ||
+          event === 'weapon_charge' ||
+          event === 'weapon_release';
+        if (isSwingOnly && !caster.isPlayer && caster.id !== this.focusedFighterId && worldPos) {
+          const dx = worldPos.x - this.camera.position.x;
+          const dz = worldPos.z - this.camera.position.z;
+          if (dx * dx + dz * dz > 24 * 24) return;
+        }
         const family = resolveWeaponFamily(caster.charDef.weapon, caster.charDef.charClass);
         this.audio.director.playWeaponEvent(event, family, {
           worldPos,
@@ -640,6 +664,8 @@ export class GameEngine {
           comboStep: opts?.comboStep,
           swingSpeed: opts?.swingSpeed,
           material: opts?.material,
+          impactForce: caster.isPlayer ? 1.0 : 0.65,
+          throttleMs: caster.isPlayer ? undefined : 120,
         });
         if (caster.isPlayer && (event === 'heavy_attack' || event === 'ultimate_attack' || event === 'ground_slash')) {
           this.voice.playEffortGrunt(
@@ -1138,6 +1164,19 @@ export class GameEngine {
   // =========================================================================
   public getCanvasElement(): HTMLCanvasElement {
     return this.pipeline.renderer.domElement;
+  }
+
+  public captureScreenshotDataUrl(): string | null {
+    try {
+      if (this.cameraMode === 'multistream' && this._multiViews.length > 0) {
+        this.pipeline.renderMultiStreamViews(this.scene, this._multiViews);
+      } else {
+        this.pipeline.renderFrame(this.scene, this.camera);
+      }
+      return this.pipeline.renderer.domElement.toDataURL('image/jpeg', 0.92);
+    } catch {
+      return null;
+    }
   }
 
   public setCameraMode(mode: CameraMode) {
@@ -1870,9 +1909,32 @@ export class GameEngine {
     this.environment.setQuality(quality);
     this.skillVfx.budget.setQuality(quality);
     this.vfx.setQuality(quality);
-    this.terrain.waterUniforms.uFastMode.value = quality === 'low' ? 1 : 0;
+    this.terrain.waterUniforms.uFastMode.value = quality === 'low' || this._turbo200Enabled ? 1 : 0;
     this.saveState.settings.quality = quality;
     this.saveState = persistRpgSaveState(this.saveState);
+  }
+
+  public setTurbo200Fps(enabled: boolean) {
+    this._turbo200Enabled = enabled;
+    this.pipeline.setTurbo200Fps(enabled);
+    this.terrain.waterUniforms.uFastMode.value = this.currentQuality === 'low' || enabled ? 1 : 0;
+    this.vfx.setAdaptiveParticleCapRatio(this.pipeline.getAdaptiveBudget().particleCapRatio);
+    this.hudSyncTimer = 999;
+  }
+
+  public isTurbo200Fps(): boolean {
+    return this._turbo200Enabled;
+  }
+
+  public getTurboStats() {
+    const pStats = this.pipeline.getTurboStats();
+    return {
+      ...pStats,
+      low1PctFps: this.currentLow1PctFps,
+      frameP99Ms: this.currentFrameP99Ms,
+      capacityFps: this.currentCapacityFps,
+      displayFps: this.currentFps,
+    };
   }
 
   public setTimeOfDay(tod: TimeOfDay) {
@@ -3741,15 +3803,39 @@ export class GameEngine {
       this.camera.lookAt(this.camLookTarget);
       this.pipeline.lighting.updateSunTarget(this.camLookTarget.x, this.camLookTarget.z);
     } else {
-      // 3. 10-Stream Mode: pick Player + 9 hottest active fighters with steady damped angles
-      const scored = this.fighters
-        .filter((f) => !f.isPlayer)
-        .map((f) => ({ f, heat: this.computeFighterHeat(f) }))
-        .sort((a, b) => b.heat - a.heat);
+      // 3. 10-Stream Mode: pick Player + 9 hottest active fighters with zero-GC pooled sorting
+      let scoreCount = 0;
+      for (let i = 0; i < this.fighters.length; i++) {
+        const f = this.fighters[i];
+        if (f.isPlayer) continue;
+        const heat = this.computeFighterHeat(f);
+        let slot = this._streamScorePool[scoreCount];
+        if (!slot) {
+          slot = { f, heat };
+          this._streamScorePool.push(slot);
+        } else {
+          slot.f = f;
+          slot.heat = heat;
+        }
+        scoreCount++;
+      }
+      // In-place insertion sort over active slice [0..scoreCount) (zero heap allocation)
+      for (let i = 1; i < scoreCount; i++) {
+        const cur = this._streamScorePool[i];
+        const curHeat = cur.heat;
+        let j = i - 1;
+        while (j >= 0 && this._streamScorePool[j].heat < curHeat) {
+          this._streamScorePool[j + 1] = this._streamScorePool[j];
+          j--;
+        }
+        this._streamScorePool[j + 1] = cur;
+      }
 
-      const top10: FighterRuntime[] = [this.playerFighter];
-      for (let i = 0; i < scored.length && top10.length < STREAM_COUNT; i++) {
-        top10.push(scored[i].f);
+      const top10 = this._top10Pool;
+      top10.length = 0;
+      top10.push(this.playerFighter);
+      for (let i = 0; i < scoreCount && top10.length < STREAM_COUNT; i++) {
+        top10.push(this._streamScorePool[i].f);
       }
 
       const w = Math.max(1, this.offlineExportPaused ? this.offlineGlW : this.mount.clientWidth);
@@ -3869,7 +3955,15 @@ export class GameEngine {
       }
       const frameCpuMs = performance.now() - cpuStart;
       this.cpuFrameAccumMs += frameCpuMs;
-      this.pipeline.recordFrameMs(Math.max(frameCpuMs, rawDt * 1000));
+      const effectiveFrameMs = Math.max(frameCpuMs, rawDt * 1000);
+      this.pipeline.recordFrameMs(effectiveFrameMs);
+
+      // Record exact frame time into zero-GC Float32Array ring buffer for honest P99 & 1% Low telemetry
+      if (effectiveFrameMs > 0 && effectiveFrameMs < 250) {
+        this._frameMsRing[this._frameMsRingIdx] = effectiveFrameMs;
+        this._frameMsRingIdx = (this._frameMsRingIdx + 1) % this._frameMsRing.length;
+        if (this._frameMsRingCount < this._frameMsRing.length) this._frameMsRingCount++;
+      }
 
       this.fpsSamples++;
       this.fpsAccum += rawDt;
@@ -3877,7 +3971,25 @@ export class GameEngine {
         this.currentFps = Math.round(this.fpsSamples / this.fpsAccum);
         const avgCpuMs = this.cpuFrameAccumMs / Math.max(1, this.fpsSamples);
         this.currentFrameTimeMs = Math.round(avgCpuMs * 10) / 10;
-        this.currentCapacityFps = Math.min(999, Math.round(1000 / Math.max(0.8, avgCpuMs)));
+        this.currentCapacityFps = Math.min(999, Math.round(1000 / Math.max(0.5, avgCpuMs)));
+
+        const ringN = this._frameMsRingCount;
+        if (ringN >= 8) {
+          for (let i = 0; i < ringN; i++) this._frameMsSortBuf[i] = this._frameMsRing[i];
+          const view = this._frameMsSortBuf.subarray(0, ringN);
+          view.sort();
+          const p99Idx = Math.min(ringN - 1, Math.floor(ringN * 0.99));
+          this.currentFrameP99Ms = Math.round(view[p99Idx] * 10) / 10;
+          const worstCount = Math.max(1, Math.ceil(ringN * 0.01));
+          let worstSum = 0;
+          for (let i = ringN - worstCount; i < ringN; i++) worstSum += view[i];
+          const worstAvgMs = worstSum / worstCount;
+          this.currentLow1PctFps = Math.min(this.currentFps, Math.max(1, Math.round(1000 / Math.max(0.5, worstAvgMs))));
+        } else {
+          this.currentFrameP99Ms = this.currentFrameTimeMs;
+          this.currentLow1PctFps = this.currentFps;
+        }
+
         this.skillVfx.budget.updateFpsSample(this.currentFps);
         this.vfx.setAdaptiveParticleCapRatio(this.pipeline.getAdaptiveBudget().particleCapRatio);
         this.fpsSamples = 0;
@@ -3923,7 +4035,7 @@ export class GameEngine {
     this.simFrameCounter++;
     this.materials.windShaderUniforms.uTime.value = elapsed;
     this.terrain.waterUniforms.uTime.value = elapsed;
-    this.terrain.waterUniforms.uFastMode.value = this.currentQuality === 'low' ? 1 : 0;
+    this.terrain.waterUniforms.uFastMode.value = this.currentQuality === 'low' || this._turbo200Enabled ? 1 : 0;
     this.pipeline.lighting.skyUniforms.uTime.value = elapsed;
     this.environment.update(elapsed, realDt);
 
@@ -4602,10 +4714,17 @@ export class GameEngine {
             if (d2 < 36 * 36) nearEnemies++;
           }
         }
-        const activeBosses = this.enemies.enemies.filter((e) => e.state !== 'dead' && e.kind === 'boss');
-        const closestBoss = activeBosses[0];
-        const bossDist = closestBoss ? closestBoss.pos.distanceTo(p.pos) : 999;
-        const bossRaging = activeBosses.some((b) => b.phase >= 2 || b.hp / Math.max(1, b.maxHp) < 0.35);
+        let activeBossCount = 0;
+        let closestBossPos: THREE.Vector3 | null = null;
+        let bossRaging = false;
+        for (let i = 0; i < this.enemies.enemies.length; i++) {
+          const e = this.enemies.enemies[i];
+          if (e.state === 'dead' || e.kind !== 'boss') continue;
+          if (!closestBossPos) closestBossPos = e.pos;
+          activeBossCount++;
+          if (e.phase >= 2 || e.hp / Math.max(1, e.maxHp) < 0.35) bossRaging = true;
+        }
+        const bossDist = closestBossPos ? closestBossPos.distanceTo(p.pos) : 999;
         const totalComb = aliveAllies + aliveEnemies + this.invasion.getActiveCount();
         this.dialogueDirector.updateContext(
           {
@@ -4613,10 +4732,10 @@ export class GameEngine {
             nearbyAllies: nearAllies,
             totalCombatants: totalComb,
             playerHpRatio: p.hp / Math.max(1, p.maxHp),
-            bossActive: activeBosses.length > 0,
+            bossActive: activeBossCount > 0,
             bossDistance: bossDist,
             bossRaging,
-            bossCount: activeBosses.length,
+            bossCount: activeBossCount,
             playerChasing: Boolean(p.targetId && p.vel.lengthSq() > 36),
             playerLowHp: p.hp / Math.max(1, p.maxHp) < 0.3,
             victory: this.victoryBannerTimer > 0,
@@ -4625,15 +4744,20 @@ export class GameEngine {
           nowPerf,
         );
 
-        // Ambient chaotic battlefield callouts so 100-fighter battles feel genuinely alive
+        // Ambient chaotic battlefield callouts so 100-fighter battles feel genuinely alive (zero-GC pool)
         if (totalComb >= 20 && Math.random() < (totalComb >= 80 ? 0.22 : 0.1)) {
-          const aliveList = this.fighters.filter((f) => !f.dead && f.pos.distanceToSquared(p.pos) < 80 * 80);
+          const aliveList = this._ambientAlivePool;
+          aliveList.length = 0;
+          for (let i = 0; i < this.fighters.length; i++) {
+            const f = this.fighters[i];
+            if (!f.dead && f.pos.distanceToSquared(p.pos) < 80 * 80) aliveList.push(f);
+          }
           if (aliveList.length > 0) {
             const rf = aliveList[Math.floor(Math.random() * aliveList.length)];
             const ambEv: DialogueTriggerEvent =
               bossRaging
                 ? 'BOSS_RAGE'
-                : activeBosses.length > 0 && Math.random() < 0.45
+                : activeBossCount > 0 && Math.random() < 0.45
                   ? 'BOSS_ATTACK'
                   : rf.hp / Math.max(1, rf.maxHp) < 0.35
                     ? 'ALLY_CALL_HELP'
@@ -4851,7 +4975,7 @@ export class GameEngine {
       this.hpBars.pushBar(p.pos.x, barY, p.pos.z, p.hp, p.maxHp, 'player', 1.48, 0.14, camQ);
     }
 
-    const nearbyFighters: { f: FighterRuntime; dSq: number }[] = [];
+    let nearbyCount = 0;
     for (let i = 0; i < this.fighters.length; i++) {
       const f = this.fighters[i];
       if (f.dead || f.isPlayer) continue;
@@ -4860,12 +4984,30 @@ export class GameEngine {
       const dz = f.pos.z - camPos.z;
       const dSq = dx * dx + dy * dy + dz * dz;
       if (dSq <= 220 * 220) {
-        nearbyFighters.push({ f, dSq });
+        let entry = this._nearbyFightersPool[nearbyCount];
+        if (!entry) {
+          entry = { f, dSq };
+          this._nearbyFightersPool.push(entry);
+        } else {
+          entry.f = f;
+          entry.dSq = dSq;
+        }
+        nearbyCount++;
       }
     }
-    nearbyFighters.sort((a, b) => a.dSq - b.dSq);
-    for (let i = 0; i < nearbyFighters.length; i++) {
-      const f = nearbyFighters[i].f;
+    // In-place insertion sort over active slice [0..nearbyCount) (zero heap allocation per frame)
+    for (let i = 1; i < nearbyCount; i++) {
+      const cur = this._nearbyFightersPool[i];
+      const curD = cur.dSq;
+      let j = i - 1;
+      while (j >= 0 && this._nearbyFightersPool[j].dSq > curD) {
+        this._nearbyFightersPool[j + 1] = this._nearbyFightersPool[j];
+        j--;
+      }
+      this._nearbyFightersPool[j + 1] = cur;
+    }
+    for (let i = 0; i < nearbyCount; i++) {
+      const f = this._nearbyFightersPool[i].f;
       const barY = f.pos.y + 2.75 * (f.charDef.scale || 1);
       this.hpBars.pushBar(
         f.pos.x,
@@ -4929,7 +5071,13 @@ export class GameEngine {
     // Update Ultra Cinematic Audio Director (3D Listener, 13 States, Adaptive Music, Env & Footsteps)
     if (p) {
       const focusNode = camFocus || p;
-      const bossEntity = this.enemies.enemies.find((e) => e.kind === 'boss');
+      let bossEntity: (typeof this.enemies.enemies)[number] | null = null;
+      for (let i = 0; i < this.enemies.enemies.length; i++) {
+        if (this.enemies.enemies[i].kind === 'boss') {
+          bossEntity = this.enemies.enemies[i];
+          break;
+        }
+      }
       const bossDist = bossEntity ? Math.hypot(bossEntity.pos.x - focusNode.pos.x, bossEntity.pos.z - focusNode.pos.z) : 999;
       if ((this.simFrameCounter % 6) === 0) {
         let nearbyHostiles = 0;
@@ -5146,6 +5294,18 @@ export class GameEngine {
                             ? 'BỨT PHÁ'
                             : 'ĐI BỘ';
 
+      let capturedTowersTeamA = 0;
+      let capturedTowersTeamB = 0;
+      let destroyedStructuresCount = 0;
+      for (let i = 0; i < this.battlefield.structures.length; i++) {
+        const s = this.battlefield.structures[i];
+        if (s.destroyed) destroyedStructuresCount++;
+        if (s.kind === 'watchtower') {
+          if (s.capturedBy === 'teamA') capturedTowersTeamA++;
+          else if (s.capturedBy === 'teamB') capturedTowersTeamB++;
+        }
+      }
+
       this.callbacks.onHudUpdate({
         hp: Math.round(p.hp),
         maxHp: p.maxHp,
@@ -5163,6 +5323,10 @@ export class GameEngine {
         fps: this.currentFps,
         frameTimeMs: this.currentFrameTimeMs,
         capacityFps: this.currentCapacityFps,
+        low1PctFps: this.currentLow1PctFps,
+        frameP99Ms: this.currentFrameP99Ms,
+        turbo200Fps: this._turbo200Enabled,
+        turboRenderScale: this.pipeline.getTurboStats().renderScale,
         drawCalls: this.pipeline.renderer.info.render.calls,
         triangles: this.pipeline.renderer.info.render.triangles,
         isSoftwareGl: this.pipeline.isSoftwareGl,
@@ -5285,29 +5449,9 @@ export class GameEngine {
         activeMountSkill: this.mountSystem.getActiveMount(p.id)?.mountedSkillVi ?? null,
         mountedFlying: Boolean(this.mountSystem.getActiveMount(p.id)?.canFly),
         battlefieldHazardWarning: this.battlefield.getNearestHazardWarning(p.pos),
-        capturedTowersTeamA: (() => {
-          let c = 0;
-          for (let i = 0; i < this.battlefield.structures.length; i++) {
-            const s = this.battlefield.structures[i];
-            if (s.kind === 'watchtower' && s.capturedBy === 'teamA') c++;
-          }
-          return c;
-        })(),
-        capturedTowersTeamB: (() => {
-          let c = 0;
-          for (let i = 0; i < this.battlefield.structures.length; i++) {
-            const s = this.battlefield.structures[i];
-            if (s.kind === 'watchtower' && s.capturedBy === 'teamB') c++;
-          }
-          return c;
-        })(),
-        destroyedStructuresCount: (() => {
-          let c = 0;
-          for (let i = 0; i < this.battlefield.structures.length; i++) {
-            if (this.battlefield.structures[i].destroyed) c++;
-          }
-          return c;
-        })(),
+        capturedTowersTeamA,
+        capturedTowersTeamB,
+        destroyedStructuresCount,
         activeTacticName: this.ai.getTacticForFighter(focus).nameVi,
         quality: this.currentQuality,
         cutscene: this.cutsceneState
@@ -5946,7 +6090,16 @@ export class GameEngine {
             const camRightVec = new THREE.Vector3(1, 0, 0);
 
             return {
-              stepAndRenderFrame: (fixedDt: number, simTimeSec: number, frameIdx: number, stepIncludeHud = includeHud) => {
+              setOfflineHudOverlayCanvas: (canvas: HTMLCanvasElement | null, dirty = false) => {
+                this.pipeline.setOfflineHudOverlayCanvas(canvas, dirty);
+              },
+              stepAndRenderFrame: (
+                fixedDt: number,
+                simTimeSec: number,
+                frameIdx: number,
+                stepIncludeHud = includeHud,
+                onPrepareHudLayer?: (hud: OfflineHudFrameData | null) => void,
+              ) => {
                 this.offlineSimElapsed = simTimeSec;
                 const elapsed = baseElapsed + simTimeSec;
 
@@ -6057,12 +6210,15 @@ export class GameEngine {
                   });
                 }
 
+                const hudData = stepIncludeHud ? this.buildOfflineHudFrameData(simTimeSec, exportFps) : null;
+                onPrepareHudLayer?.(hudData);
+
                 if (this.cameraMode === 'multistream') {
                   this.pipeline.renderMultiStreamViews(this.scene, this._multiViews);
                 } else {
                   this.pipeline.renderFrame(this.scene, this.camera);
                 }
-                return stepIncludeHud ? this.buildOfflineHudFrameData(simTimeSec, exportFps) : null;
+                return hudData;
               },
               drainAudioCues: () => {
                 const drained = this.offlineAudioCues.slice();
@@ -6192,6 +6348,7 @@ export class GameEngine {
               restorePipeline: () => {
                 if (pipelineRestored) return;
                 pipelineRestored = true;
+                this.pipeline.setOfflineHudOverlayCanvas(null);
                 this.audio.director.endOfflineAudioCapture();
                 this.offlineExportPaused = false;
                 this.offlineAudioCues.length = 0;
