@@ -2880,10 +2880,20 @@ export class VideoExportEngine {
         // Adaptive backpressure pipeline: prevents GPU VRAM overflow on 4K/8K while keeping hardware NVENC/QSV busy
         while (videoEncoder.encodeQueueSize > maxQueueDepth && !this.offlineStopRequested && !encoderFailure) {
           await new Promise<void>((resolve) => {
-            const timer = window.setTimeout(resolve, 12);
-            dequeueWaiters.push(() => {
-              window.clearTimeout(timer);
+            let settled = false;
+            const waiter = () => {
+              if (settled) return;
+              settled = true;
               resolve();
+            };
+            dequeueWaiters.push(waiter);
+            yieldZeroDelayMacrotask().then(() => {
+              if (!settled) {
+                const idx = dequeueWaiters.indexOf(waiter);
+                if (idx >= 0) dequeueWaiters.splice(idx, 1);
+                settled = true;
+                resolve();
+              }
             });
           });
         }
