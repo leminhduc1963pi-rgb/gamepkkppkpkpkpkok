@@ -85,7 +85,7 @@ export const PortalTitleScreen: React.FC<PortalTitleScreenProps> = ({
       </div>
 
       {/* Top Navigation Bar (Strict 3-zone contract) */}
-      <header className="relative z-10 flex items-center justify-between gap-8 px-6 md:px-10 py-4 border-b border-white/10 bg-[#080a0f]/55 backdrop-blur-md">
+      <header className="relative z-10 flex items-center justify-between gap-8 px-6 md:px-10 py-4 border-b border-white/10 bg-[#080a0f]/88">
         <span className="font-display text-lg font-bold tracking-tight text-[#f3d58a] whitespace-nowrap shrink-0">
           Omega Realm 3D
         </span>

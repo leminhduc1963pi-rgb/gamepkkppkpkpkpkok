@@ -165,7 +165,9 @@ export class BattleDirector {
         ? `Tường Thành & 2 Boss Khổng Lồ (${scenario.featuredBossName} & ${scenario.secondBossName}) đã xuất trận!`
         : `2 Boss Khổng Lồ (${scenario.featuredBossName} & ${scenario.secondBossName}) đã xuất trận!`,
     );
-    invasion.spawnWave();
+    if (invasion.getActiveCount() < 10) {
+      invasion.spawnWave();
+    }
 
     this.vfx.spawnMagicCircle(cx, cy, cz, 0x38bdf8, 12, 1.5);
     return scenario;

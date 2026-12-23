@@ -376,7 +376,6 @@ export function createBossRig(
       ),
     );
     const shin = new THREE.Mesh(shinGeo, secondaryMat);
-    shin.castShadow = true;
     knee.add(shin);
 
     // Sculpted foot pad + razor claws

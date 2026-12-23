@@ -12,11 +12,13 @@ export const MinecraftReflexOverlay: React.FC<MinecraftReflexOverlayProps> = ({ 
   const [activeTab, setActiveTab] = useState<'general' | 'debug'>('general');
 
   useEffect(() => {
+    if (!isOpen) return;
+    setMetrics(minecraftReflex.getMetrics());
     const timer = setInterval(() => {
       setMetrics(minecraftReflex.getMetrics());
     }, 250); // 4Hz anti-flicker throttle
     return () => clearInterval(timer);
-  }, []);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

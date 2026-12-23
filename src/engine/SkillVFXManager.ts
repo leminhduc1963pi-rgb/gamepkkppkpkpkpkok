@@ -76,9 +76,11 @@ const QUALITY_MULTIPLIER: Record<SkillVfxQualityTier, number> = {
 export class SkillVFXBudgetManager {
   public quality: SkillVfxQualityTier = 'high';
   private adaptiveScale = 1.0;
+  private secondaryLayersOn = true;
 
   public setQuality(q: SkillVfxQualityTier) {
     this.quality = q;
+    this.secondaryLayersOn = q !== 'low';
   }
 
   public updateFpsSample(fps: number) {
@@ -88,6 +90,8 @@ export class SkillVFXBudgetManager {
     } else if (fps > 95) {
       this.adaptiveScale = Math.min(1.0, this.adaptiveScale + 0.06);
     }
+    if (this.adaptiveScale < 0.45) this.secondaryLayersOn = false;
+    else if (this.adaptiveScale > 0.68) this.secondaryLayersOn = true;
   }
 
   public getEffectiveScale(): number {
@@ -99,7 +103,7 @@ export class SkillVFXBudgetManager {
   }
 
   public allowSecondaryLayers(): boolean {
-    return this.quality !== 'low' && this.adaptiveScale > 0.55;
+    return this.quality !== 'low' && this.secondaryLayersOn;
   }
 }
 

@@ -260,6 +260,7 @@ const MAX_DRAGONS = 6;
 const MAX_PORTALS = 8;
 const MAX_TIME_DOMES = 4;
 const MAX_AFTERIMAGES = 16;
+const MAX_LIGHTNING_BOLTS = 10;
 const AMBIENT_EMBERS = 75;
 const TRAIL_SAMPLES = 12;
 
@@ -295,7 +296,14 @@ export class VfxSystem {
   private trailHistory: { base: THREE.Vector3; tip: THREE.Vector3; alpha: number }[] = [];
   private trailActive = false;
 
-  private lightningLines: { line: THREE.Line; life: number }[] = [];
+  private lightningPool: {
+    line: THREE.Line;
+    posAttr: THREE.BufferAttribute;
+    positions: Float32Array;
+    mat: THREE.LineBasicMaterial;
+    active: boolean;
+    life: number;
+  }[] = [];
 
   private isSoftwareGl = false;
   private quality: GraphicsQuality = 'high';
@@ -1096,6 +1104,23 @@ export class VfxSystem {
         maxLife: 0.42,
       });
     }
+
+    // 20. Pre-allocated Lightning Bolt Pool (zero mid-combat BufferGeometry/Material churn)
+    const segs = 10;
+    for (let i = 0; i < MAX_LIGHTNING_BOLTS; i++) {
+      const positions = new Float32Array((segs + 1) * 3);
+      const geo = new THREE.BufferGeometry();
+      const posAttr = new THREE.BufferAttribute(positions, 3);
+      geo.setAttribute('position', posAttr);
+      this.geosToDispose.push(geo);
+      const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+      this.matsToDispose.push(mat);
+      const line = new THREE.Line(geo, mat);
+      line.frustumCulled = false;
+      line.visible = false;
+      this.group.add(line);
+      this.lightningPool.push({ line, posAttr, positions, mat, active: false, life: 0 });
+    }
   }
 
   public setSoftwareGl(flag: boolean) {
@@ -1281,6 +1306,7 @@ export class VfxSystem {
     forwardSpeed = 16,
     duration = 0.42,
   ) {
+    if (!this.isNearCamera(x, z, 155 * 155)) return;
     for (let i = 0; i < MAX_SLASH_ARCS; i++) {
       const s = this.slashArcs[i];
       if (!s.active) {
@@ -1339,6 +1365,7 @@ export class VfxSystem {
     maxRadius = 6.5,
     duration = 0.62,
   ) {
+    if (!this.isNearCamera(x, z, 155 * 155)) return;
     for (let i = 0; i < MAX_DOMES; i++) {
       const d = this.energyDomes[i];
       if (!d.active) {
@@ -1384,6 +1411,7 @@ export class VfxSystem {
   }
 
   public spawnChargeInward(x: number, y: number, z: number, colorHex: number, count = 18, radius = 2.6) {
+    if (!this.isNearCamera(x, z, 130 * 130)) return;
     let spawned = 0;
     const limit = Math.min(MAX_PARTICLES, this.activeParticleBudget);
     for (let i = 0; i < limit && spawned < count; i++) {
@@ -1428,6 +1456,7 @@ export class VfxSystem {
   }
 
   public spawnGroundCrack(x: number, y: number, z: number, radius = 4.5, isLava = false) {
+    if (!this.isNearCamera(x, z, 150 * 150)) return;
     let slot = this.groundCracks.find((c) => !c.active);
     if (!slot) {
       // Recycle oldest
@@ -1508,7 +1537,9 @@ export class VfxSystem {
     radius = 1.6,
     height = 16,
     duration = 0.95,
+    withLightFlash = true,
   ) {
+    if (!this.isNearCamera(x, z, 175 * 175)) return;
     let slot = this.pillars.find((p) => !p.active);
     if (!slot) slot = this.pillars[0];
     slot.active = true;
@@ -1522,7 +1553,9 @@ export class VfxSystem {
     slot.group.position.set(x, y, z);
     slot.group.scale.set(radius, 0.2, radius);
     slot.group.visible = true;
-    this.spawnLightFlash(x, y + 2, z, colorHex, 8, 18, duration * 0.6);
+    if (withLightFlash) {
+      this.spawnLightFlash(x, y + 2, z, colorHex, 8, 18, duration * 0.6);
+    }
   }
 
   public spawnVortex(
@@ -1534,6 +1567,7 @@ export class VfxSystem {
     height = 10,
     duration = 1.35,
   ) {
+    if (!this.isNearCamera(x, z, 165 * 165)) return;
     let slot = this.vortexes.find((v) => !v.active);
     if (!slot) slot = this.vortexes[0];
     slot.active = true;
@@ -1560,6 +1594,7 @@ export class VfxSystem {
     colorHex: number,
     isPhoenix = false,
   ) {
+    if (!this.isNearCamera(tx, tz, 175 * 175) && !this.isNearCamera(sx, sz, 175 * 175)) return;
     let slot = this.skyDragons.find((d) => !d.active);
     if (!slot) slot = this.skyDragons[0];
     slot.active = true;
@@ -1698,6 +1733,7 @@ export class VfxSystem {
     count = 6,
     radius = 4.2,
   ) {
+    if (!this.isNearCamera(cx, cz, 155 * 155)) return;
     const swords = Math.max(3, Math.min(8, count));
     for (let i = 0; i < swords; i++) {
       const ang = (i / swords) * Math.PI * 2;
@@ -1891,24 +1927,24 @@ export class VfxSystem {
   }
 
   public spawnLightningBolt(x: number, yGround: number, z: number, colorHex = 0x38bdf8) {
-    const pts: THREE.Vector3[] = [];
+    if (!this.isNearCamera(x, z, 175 * 175)) return;
+    let slot = this.lightningPool.find((b) => !b.active);
+    if (!slot) slot = this.lightningPool[0];
     const segs = 10;
+    const pos = slot.positions;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const jitter = i === 0 || i === segs ? 0 : 0.85;
-      pts.push(
-        new THREE.Vector3(
-          x + (Math.random() - 0.5) * jitter,
-          yGround + (1 - t) * 18,
-          z + (Math.random() - 0.5) * jitter,
-        ),
-      );
+      const idx = i * 3;
+      pos[idx] = x + (Math.random() - 0.5) * jitter;
+      pos[idx + 1] = yGround + (1 - t) * 18;
+      pos[idx + 2] = z + (Math.random() - 0.5) * jitter;
     }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat = new THREE.LineBasicMaterial({ color: colorHex });
-    const line = new THREE.Line(geo, mat);
-    this.group.add(line);
-    this.lightningLines.push({ line, life: 0.28 });
+    slot.posAttr.needsUpdate = true;
+    slot.mat.color.setHex(colorHex);
+    slot.active = true;
+    slot.life = 0.28;
+    slot.line.visible = true;
     this.spawnBeamStreak(x, yGround, z, x, yGround + 18, z, colorHex, 1.45, 0.25);
   }
 
@@ -2232,15 +2268,14 @@ export class VfxSystem {
     }
     this.activeProjectileCount = projAlive;
 
-    // 10. Lightning Lines
-    for (let i = this.lightningLines.length - 1; i >= 0; i--) {
-      const item = this.lightningLines[i];
+    // 10. Pooled Lightning Lines
+    for (let i = 0; i < MAX_LIGHTNING_BOLTS; i++) {
+      const item = this.lightningPool[i];
+      if (!item.active) continue;
       item.life -= dt;
       if (item.life <= 0) {
-        this.group.remove(item.line);
-        item.line.geometry.dispose();
-        (item.line.material as THREE.Material).dispose();
-        this.lightningLines.splice(i, 1);
+        item.active = false;
+        item.line.visible = false;
       }
     }
 
@@ -2442,9 +2477,5 @@ export class VfxSystem {
   public dispose() {
     this.geosToDispose.forEach((g) => g.dispose());
     this.matsToDispose.forEach((m) => m.dispose());
-    this.lightningLines.forEach((l) => {
-      l.line.geometry.dispose();
-      (l.line.material as THREE.Material).dispose();
-    });
   }
 }

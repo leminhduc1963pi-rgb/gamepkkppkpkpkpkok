@@ -376,6 +376,10 @@ export class GameEngine {
   private scenarioLevelPillarTimer = 0;
   private autoPressedGForScenario = false;
   private autoStoryProgressTimer = 0;
+  private lastBossHitVfxAt = 0;
+  private lastHeroCritVfxAt = 0;
+  private lastOtherFloatDmgAt = 0;
+  private lastOtherHitAudioAt = 0;
 
   // Reusable math & target pool (Zero GC + O(1) Map lookups)
   private readonly _moveDir = new THREE.Vector3();
@@ -479,7 +483,8 @@ export class GameEngine {
     this.setGraphicsQuality(this.currentQuality);
     this.setTimeOfDay(this.saveState.settings?.timeOfDay || 'day');
 
-    this.enemies = new EnemyManager(this.terrain, this.textures, this.vfx);
+    const willAutoStartScenario = SCENARIO_DATABASE.length > 0 && Boolean(this.playerFighter);
+    this.enemies = new EnemyManager(this.terrain, this.textures, this.vfx, willAutoStartScenario);
     this.scene.add(this.enemies.group);
 
     this.battleDirector = new BattleDirector(this.terrain, this.vfx);
@@ -493,7 +498,6 @@ export class GameEngine {
       this.currentMap.dropZoneRadius,
     );
     this.scene.add(this.invasion.group);
-    this.invasion.spawnWave();
 
     this.voice.attachDirector(this.audio.director);
     this.commentator.attachDirector(this.audio.director);
@@ -545,9 +549,11 @@ export class GameEngine {
       this.pipeline.renderer.compile(this.scene, this.camera);
     }
 
-    // Auto-enter 1 random scenario from the 1,000-scenario pool right at game start
+    // Auto-enter 1 random scenario on the active map at startup (avoids redundant map rebuild on frame 0)
     if (SCENARIO_DATABASE.length > 0 && this.playerFighter) {
-      const randScn = SCENARIO_DATABASE[Math.floor(Math.random() * SCENARIO_DATABASE.length)];
+      const sameMapScenarios = SCENARIO_DATABASE.filter((s) => s.terrain.mapId === this.currentMap.id);
+      const pool = sameMapScenarios.length > 0 ? sameMapScenarios : SCENARIO_DATABASE;
+      const randScn = pool[Math.floor(Math.random() * pool.length)];
       this.startScenarioById(randScn.id);
     }
 
@@ -1582,6 +1588,43 @@ export class GameEngine {
         this.callbacks.onToast?.(`Hoàn thành ${s.id}! +${s.rewardGold} Vàng · +${s.rewardEssence} Tinh Hoa!`);
       },
     });
+    const [scx, scz] = scn.terrain.center;
+    let allySlot = 0;
+    let rivalSlot = 0;
+    for (let i = 0; i < this.fighters.length; i++) {
+      const f = this.fighters[i];
+      if (f.isPlayer) continue;
+      const isTeamA = f.team === 'teamA';
+      const slot = isTeamA ? allySlot++ : rivalSlot++;
+      const row = Math.floor(slot / 5);
+      const col = (slot % 5) - 2;
+      const flankSpread = row === 0 ? 10.5 : 15.5;
+      const fx = scx + col * flankSpread + (isTeamA ? -4.0 : 4.0);
+      const fz = scz + (isTeamA ? 26 + row * 18 : -20 - row * 18);
+      const fy = this.terrain.getHeightAt(fx, fz);
+      f.dead = false;
+      f.hp = f.maxHp;
+      f.mp = f.maxMp;
+      f.pos.set(fx, fy, fz);
+      f.vel.set(0, 0, 0);
+      f.movement.vx = 0;
+      f.movement.vy = 0;
+      f.movement.vz = 0;
+      f.movement.grounded = true;
+      f.grounded = true;
+      f.knockSlideTimer = 0;
+      f.stunTimer = 0;
+      f.hitStunTimer = 0;
+      f.silenceTimer = 0;
+      f.aiPhase = 'CLASH';
+      f.aiPhaseTimer = 0;
+      f.aiState = 'SEARCH_TARGET';
+      f.targetId = null;
+      f.yaw = isTeamA ? Math.PI : 0;
+      f.rig.root.position.copy(f.pos);
+      f.rig.root.rotation.y = f.yaw;
+      f.rig.root.visible = true;
+    }
     this.commentator.notifyEvent('match_start', {
       scenarioName: `${scn.id}: ${scn.objective.labelVi}`,
       factionName: 'Liên Minh Đại Tướng',
@@ -2896,31 +2939,44 @@ export class GameEngine {
       fighter.heatScore += isCrit ? 12 : 6;
       if (attackerFighter) attackerFighter.heatScore += isCrit ? 12 : 5;
 
-      // Knockback > 20m on heavy hits (both Boss-vs-Hero and heavy Hero-vs-Hero) with smooth recovery & zero stun lock!
+      // Crisp, physically accurate knockback 21-27m on hard hits (Boss-vs-Hero and heavy/crit Hero-vs-Hero) with zero stun lock
+      const kdLen = Math.hypot(knockDir.x, knockDir.z);
+      const kbX = kdLen > 0.01 ? knockDir.x / kdLen : Math.sin(fighter.yaw + Math.PI);
+      const kbZ = kdLen > 0.01 ? knockDir.z / kdLen : Math.cos(fighter.yaw + Math.PI);
+
       if (attackerIsBoss) {
-        const launchDist = THREE.MathUtils.clamp(22 + (knockForce / 22) * 8, 22, 30);
-        const pushSpeed = launchDist * 2.05;
-        fighter.vel.x = knockDir.x * pushSpeed * 0.65;
-        fighter.vel.z = knockDir.z * pushSpeed * 0.65;
-        fighter.knockSlideTimer = 0.72;
-        fighter.movement.vx = knockDir.x * pushSpeed * 0.45;
-        fighter.movement.vz = knockDir.z * pushSpeed * 0.45;
-        fighter.movement.vy = Math.min(14.2, Math.max(fighter.movement.vy, 11.2 + (launchDist - 22) * 0.35));
-        fighter.movement.grounded = false;
-        fighter.movement.wasAirborne = true;
-        fighter.grounded = false;
-        fighter.velY = fighter.movement.vy;
+        if (fighter.knockSlideTimer <= 0.12) {
+          const launchDist = THREE.MathUtils.clamp(22 + (knockForce / 22) * 5, 22, 27);
+          const initSpeed = launchDist * 3.65; // Exact launchDist meters over 0.48s with exp(-2.6*dt) drag (snappy, zero floaty slow-mo)
+          fighter.vel.set(kbX * initSpeed, 0, kbZ * initSpeed);
+          fighter.knockSlideTimer = 0.48;
+          if (!fighter.isPlayer) {
+            fighter.movement.vx = 0;
+            fighter.movement.vz = 0;
+          }
+          fighter.movement.vy = Math.min(9.2, Math.max(fighter.movement.vy, 7.6 + (launchDist - 22) * 0.22));
+          fighter.movement.grounded = false;
+          fighter.movement.wasAirborne = true;
+          fighter.grounded = false;
+          fighter.velY = fighter.movement.vy;
+          fighter.animState = 'knockback';
+          fighter.animTimer = 0;
+        }
         fighter.silenceTimer = 0;
         fighter.stunTimer = 0;
         fighter.hitStunTimer = 0;
-        fighter.aiPhase = 'PURSUIT';
-        fighter.aiPhaseTimer = 5.0;
-        fighter.animState = 'knockback';
-        fighter.animTimer = 0;
-        this.vfx.spawnShockwave(fighter.pos.x, fighter.pos.y + 0.4, fighter.pos.z, 0xb91c1c, 0.5, 6.4, 0.4);
-        this.vfx.spawnBurst(fighter.pos.x, fighter.pos.y + 1.15, fighter.pos.z, 0xb91c1c, 16, 10, 0.92);
-        this.vfx.spawnBurst(fighter.pos.x, fighter.pos.y + 1.1, fighter.pos.z, 0xef4444, 10, 7.5, 0.78);
-        this.emitFloatingNumber(fighter.pos, `-${dmg}`, 'playerHit', 2.4);
+        fighter.aiPhase = 'CLASH';
+        fighter.aiPhaseTimer = 0;
+        const hitNowMs = performance.now();
+        if (fighter.isPlayer || hitNowMs - this.lastBossHitVfxAt >= 110) {
+          this.lastBossHitVfxAt = hitNowMs;
+          this.vfx.spawnShockwave(fighter.pos.x, fighter.pos.y + 0.4, fighter.pos.z, 0xb91c1c, 0.5, 5.4, 0.32);
+          this.vfx.spawnBurst(fighter.pos.x, fighter.pos.y + 1.15, fighter.pos.z, 0xb91c1c, 10, 9, 0.72);
+        }
+        if (fighter.isPlayer || hitNowMs - this.lastOtherFloatDmgAt >= 65) {
+          this.lastOtherFloatDmgAt = hitNowMs;
+          this.emitFloatingNumber(fighter.pos, `-${dmg}`, 'playerHit', 2.4);
+        }
         if (fighter.isPlayer) this.triggerShake(0.32, 0.25);
       } else if (ENGINE_TUNING_100.heroesImmuneToHitPhysics) {
         fighter.hitStunTimer = 0;
@@ -2928,22 +2984,32 @@ export class GameEngine {
         fighter.silenceTimer = 0;
         fighter.slowTimer = 0;
         resetRagdollState(fighter.ragdoll);
-        if (knockForce >= 9 || isCrit) {
-          const launchDist = THREE.MathUtils.clamp(21 + (knockForce / 20) * 5, 21, 26);
-          const pushSpeed = launchDist * 2.02;
-          fighter.vel.x = knockDir.x * pushSpeed * 0.65;
-          fighter.vel.z = knockDir.z * pushSpeed * 0.65;
-          fighter.knockSlideTimer = 0.72;
-          fighter.movement.vx = knockDir.x * pushSpeed * 0.45;
-          fighter.movement.vz = knockDir.z * pushSpeed * 0.45;
-          fighter.movement.vy = Math.min(13.6, Math.max(fighter.movement.vy, 11.0 + (launchDist - 21) * 0.4));
+        const isHeavyHeroHit =
+          knockForce > 0 &&
+          (knockForce >= 7.5 ||
+            (isCrit && knockForce >= 5.5) ||
+            dmg >= Math.max(45, fighter.maxHp * 0.08));
+        if (isHeavyHeroHit && fighter.knockSlideTimer <= 0.12) {
+          const launchDist = THREE.MathUtils.clamp(21 + (Math.max(0, knockForce - 5) / 14) * 4.5, 21, 25.5);
+          const initSpeed = launchDist * 3.65; // Snappy 0.48s explosive knockback arc
+          fighter.vel.set(kbX * initSpeed, 0, kbZ * initSpeed);
+          fighter.knockSlideTimer = 0.48;
+          if (!fighter.isPlayer) {
+            fighter.movement.vx = 0;
+            fighter.movement.vz = 0;
+          }
+          fighter.movement.vy = Math.min(8.6, Math.max(fighter.movement.vy, 7.0 + (launchDist - 21) * 0.22));
           fighter.movement.grounded = false;
           fighter.movement.wasAirborne = true;
           fighter.grounded = false;
           fighter.velY = fighter.movement.vy;
           fighter.animState = 'knockback';
           fighter.animTimer = 0;
-          this.vfx.spawnShockwave(fighter.pos.x, fighter.pos.y + 0.4, fighter.pos.z, 0xf59e0b, 0.5, 5.2, 0.36);
+          const critNowMs = performance.now();
+          if (fighter.isPlayer || attackerFighter?.isPlayer || critNowMs - this.lastHeroCritVfxAt >= 140) {
+            this.lastHeroCritVfxAt = critNowMs;
+            this.vfx.spawnShockwave(fighter.pos.x, fighter.pos.y + 0.4, fighter.pos.z, 0xf59e0b, 0.5, 4.6, 0.28);
+          }
         }
         if (effect === 'armorBreak') {
           fighter.armorBreakTimer = Math.max(fighter.armorBreakTimer, 4.5);
@@ -3045,10 +3111,12 @@ export class GameEngine {
       }
 
       const nearCam = this.camera.position.distanceToSquared(fighter.pos) < 105 * 105;
+      const dmgNowMs = performance.now();
       if (!attackerIsBoss && (fighter.isPlayer || attackerFighter?.isPlayer || fighter.id === this.focusedFighterId || attackerFighter?.id === this.focusedFighterId || nearCam)) {
         if (triggeredImmortalSurge) {
           this.audio.playUiSfx('immortal');
-        } else {
+        } else if (fighter.isPlayer || attackerFighter?.isPlayer || dmgNowMs - this.lastOtherFloatDmgAt >= 65) {
+          if (!fighter.isPlayer && !attackerFighter?.isPlayer) this.lastOtherFloatDmgAt = dmgNowMs;
           this.emitFloatingNumber(
             fighter.pos,
             `-${dmg}`,
@@ -3081,7 +3149,8 @@ export class GameEngine {
             isBoss: attackerIsBoss,
             worldPos: { x: fighter.pos.x, y: fighter.pos.y, z: fighter.pos.z },
           });
-        } else {
+        } else if (fighter.isPlayer || attackerFighter?.isPlayer || dmgNowMs - this.lastOtherHitAudioAt >= 48) {
+          if (!fighter.isPlayer && !attackerFighter?.isPlayer) this.lastOtherHitAudioAt = dmgNowMs;
           this.audio.director.playWeaponEvent(
             isCrit ? 'critical_hit' : fighter.defense > 20 ? 'armor_hit' : 'weapon_hit',
             atkFam,
@@ -3158,9 +3227,15 @@ export class GameEngine {
         attackerFighter?.id === this.focusedFighterId ||
         this.camera.position.distanceToSquared(invM.pos) < 105 * 105;
       if (res.dealt > 0 && nearMob) {
-        this.vfx.spawnBurst(invM.pos.x, invM.pos.y + (invM.isBoss ? 8.0 : 1.4), invM.pos.z, 0xb91c1c, 8, 7.5, 0.78);
-        this.vfx.spawnBurst(invM.pos.x, invM.pos.y + (invM.isBoss ? 7.5 : 1.2), invM.pos.z, 0xef4444, 5, 5.5, 0.65);
-        this.emitFloatingNumber(invM.pos, -res.dealt, isCrit ? 'crit' : 'normal', invM.isBoss ? 14.0 : 2.6);
+        const mobNowMs = performance.now();
+        if (attackerFighter?.isPlayer || mobNowMs - this.lastBossHitVfxAt >= 100) {
+          this.lastBossHitVfxAt = mobNowMs;
+          this.vfx.spawnBurst(invM.pos.x, invM.pos.y + (invM.isBoss ? 8.0 : 1.4), invM.pos.z, 0xb91c1c, 7, 7.5, 0.78);
+        }
+        if (attackerFighter?.isPlayer || mobNowMs - this.lastOtherFloatDmgAt >= 65) {
+          this.lastOtherFloatDmgAt = mobNowMs;
+          this.emitFloatingNumber(invM.pos, -res.dealt, isCrit ? 'crit' : 'normal', invM.isBoss ? 14.0 : 2.6);
+        }
         if (this.offlineExportPaused) {
           const atkFam = attackerFighter
             ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
@@ -3178,7 +3253,8 @@ export class GameEngine {
             isBoss: invM.isBoss,
             worldPos: { x: invM.pos.x, y: invM.pos.y, z: invM.pos.z },
           });
-        } else {
+        } else if (attackerFighter?.isPlayer || mobNowMs - this.lastOtherHitAudioAt >= 48) {
+          if (!attackerFighter?.isPlayer) this.lastOtherHitAudioAt = mobNowMs;
           this.audio.playHit(isCrit, invM.pos);
         }
       }
@@ -3233,10 +3309,16 @@ export class GameEngine {
         const impactY = hitWorldPos ? hitWorldPos.y : legacy.pos.y + yOff * 0.7;
         const impactZ = hitWorldPos ? hitWorldPos.z : legacy.pos.z;
         const isHeadShot = hitZone === 'head';
-        this.vfx.spawnBurst(impactX, impactY, impactZ, isHeadShot ? 0xfacc15 : 0xb91c1c, isHeadShot ? 14 : 10, 8.2, 0.82);
-        this.vfx.spawnBurst(impactX, impactY, impactZ, 0xef4444, 6, 6.0, 0.68);
+        const legNowMs = performance.now();
+        if (attackerFighter?.isPlayer || legNowMs - this.lastBossHitVfxAt >= 100) {
+          this.lastBossHitVfxAt = legNowMs;
+          this.vfx.spawnBurst(impactX, impactY, impactZ, isHeadShot ? 0xfacc15 : 0xb91c1c, isHeadShot ? 10 : 7, 8.2, 0.82);
+        }
         const anchorVec = hitWorldPos || legacy.pos;
-        this.emitFloatingNumber(anchorVec, -res.dealt, isCrit || isHeadShot ? 'crit' : 'normal', hitWorldPos ? 0.6 : yOff);
+        if (attackerFighter?.isPlayer || legNowMs - this.lastOtherFloatDmgAt >= 65) {
+          this.lastOtherFloatDmgAt = legNowMs;
+          this.emitFloatingNumber(anchorVec, -res.dealt, isCrit || isHeadShot ? 'crit' : 'normal', hitWorldPos ? 0.6 : yOff);
+        }
         if (this.offlineExportPaused) {
           const atkFam = attackerFighter
             ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
@@ -3254,7 +3336,8 @@ export class GameEngine {
             isBoss: legacy.kind === 'boss',
             worldPos: { x: anchorVec.x, y: anchorVec.y, z: anchorVec.z },
           });
-        } else {
+        } else if (attackerFighter?.isPlayer || legNowMs - this.lastOtherHitAudioAt >= 48) {
+          if (!attackerFighter?.isPlayer) this.lastOtherHitAudioAt = legNowMs;
           this.audio.playHit(isCrit || isHeadShot, anchorVec);
         }
       }
@@ -3902,12 +3985,13 @@ export class GameEngine {
         return;
       }
       const rawDt = this.clock.getDelta();
-      const clampedRawDt = Math.min(Math.max(rawDt, 0.001), 0.05);
-      // Light exponential smoothing eliminates micro-stutter from fluctuating frame intervals
-      this.smoothedDt =
-        clampedRawDt > this.smoothedDt * 2.2
-          ? this.smoothedDt + (clampedRawDt - this.smoothedDt) * 0.22
-          : this.smoothedDt + (clampedRawDt - this.smoothedDt) * 0.35;
+      const clampedRawDt = Math.min(Math.max(rawDt, 0.001), 0.15);
+      // Keep simulation 1:1 real-time on lower FPS instead of clamping/smoothing into slow motion
+      if (clampedRawDt > 0.035) {
+        this.smoothedDt = clampedRawDt;
+      } else {
+        this.smoothedDt = this.smoothedDt + (clampedRawDt - this.smoothedDt) * 0.35;
+      }
       const dt = this.smoothedDt;
       this.simElapsed += dt;
       const elapsed = this.simElapsed;
@@ -4009,10 +4093,10 @@ export class GameEngine {
       }
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (sync && state === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 5);
+        this.frameId = window.setTimeout(poll, 4);
       } else {
         if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 80);
+        this.frameId = window.setTimeout(cb, 16);
       }
     };
     this.frameId = window.setTimeout(poll, 5);
@@ -4432,7 +4516,7 @@ export class GameEngine {
       if (farNonBossHero && ((idx + this.simFrameCounter) & 1) !== 0) {
         continue;
       }
-      const aiStepDt = farNonBossHero ? Math.min(0.06, dt * 2) : dt;
+      const aiStepDt = farNonBossHero ? Math.min(0.10, dt * 2) : dt;
 
       this.ai.updateFighterAI(
         f,
@@ -4619,8 +4703,8 @@ export class GameEngine {
       if (!p.dead) {
         this.scenarioLevelPillarTimer -= realDt;
         if (this.scenarioLevelPillarTimer <= 0) {
-          this.scenarioLevelPillarTimer = 0.35;
-          this.vfx.spawnElementalPillar(p.pos.x, p.pos.y, p.pos.z, 0xfacc15, 1.8, 18, 0.55);
+          this.scenarioLevelPillarTimer = 1.65;
+          this.vfx.spawnElementalPillar(p.pos.x, p.pos.y, p.pos.z, 0xfacc15, 0.88, 12.5, 1.5, false);
         }
       }
 
@@ -5188,8 +5272,6 @@ export class GameEngine {
             this.saveState.storyCampaign.missionProgress[curStory.id] = next;
             if (next >= curStory.requiredCount) {
               this.completeStoryMission(curStory);
-            } else {
-              this.saveState = persistRpgSaveState(this.saveState);
             }
           }
         }

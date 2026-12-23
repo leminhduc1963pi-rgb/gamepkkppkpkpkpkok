@@ -217,6 +217,7 @@ export class CombatSystem {
   private readonly _dir = new THREE.Vector3();
   private readonly _impactVec = new THREE.Vector3();
   private readonly _hitZonePos = new THREE.Vector3();
+  private readonly _zeroKnockVec = new THREE.Vector3();
   private skillVfx: SkillVFXManager | null = null;
   private movementEngine: MovementEngine | null = null;
   private obstacleGrid: SpatialHashGrid<SolidObstacle> | null = null;
@@ -597,7 +598,7 @@ export class CombatSystem {
       f.movement.vy = Math.max(f.movement.vy, 6.2);
       f.movement.grounded = false;
     } else if (moveId === 'ultimate_movement_combo') {
-      f.movement.vy = Math.max(f.movement.vy, 11.5);
+      f.movement.vy = Math.max(f.movement.vy, 20.0);
       f.movement.grounded = false;
       f.invulnTimer = Math.max(f.invulnTimer, 0.55);
       this.vfx.spawnAfterimage(f.pos.x, f.pos.y, f.pos.z, f.yaw, 0xfacc15);
@@ -671,12 +672,8 @@ export class CombatSystem {
         : f.pos.y + 1.45;
     const col = wp.trailColorHex || move.colorHex;
 
-    // 1. Visual Slash / Sparks / Shockwaves synced at exact +50% weapon tip swing apex & diverse angles
-    const tipWorld = f.rig.getWeaponTipWorld(new THREE.Vector3());
-    const tipArcRadius = Math.max(
-      wp.reachMeters,
-      Math.hypot(tipWorld.x - f.pos.x, tipWorld.z - f.pos.z) + 1.25,
-    );
+    // 1. Visual Slash / Sparks / Shockwaves synced with +50% weapon tip reach (avoids mid-frame matrix hierarchy walks per hit)
+    const tipArcRadius = wp.reachMeters + 0.65;
     const arcAngles = [0.22, -1.28, 1.28, 0.72, -0.78, Math.PI * 0.48];
     const variedTilt =
       customTilt ?? arcAngles[(f.combatMoveComboStep + f.combatMoveMultiHitCount + (f.charDef.index % 3)) % arcAngles.length];
@@ -950,12 +947,12 @@ export class CombatSystem {
       this.callbacks.onWeaponAudio?.(caster, 'light_attack', caster.pos, { comboStep: 1 });
     } else if (anim === 'flyDive' || skill.effect === 'airborne') {
       caster.animState = 'fly';
-      caster.movement.vy = Math.max(caster.movement.vy, 18.5);
+      caster.movement.vy = Math.max(caster.movement.vy, 32.0);
       caster.movement.grounded = false;
       caster.movement.wasAirborne = true;
       caster.velY = caster.movement.vy;
       caster.grounded = false;
-      caster.flyTimer = 0.42;
+      caster.flyTimer = 0.28;
       caster.divePending = true;
       caster.ragdoll.wasLaunched = false;
       this.callbacks.onPlaySfx('fly', caster.pos);
@@ -1649,11 +1646,11 @@ export class CombatSystem {
 
     if (f.flyTimer > 0) {
       f.flyTimer -= dt;
-      f.movement.vy = Math.max(f.movement.vy, 11.5);
+      f.movement.vy = Math.max(f.movement.vy, 20.0);
       if (f.flyTimer <= 0 && f.divePending) {
         f.animState = 'dive';
         f.animTimer = 0;
-        f.movement.vy = -34;
+        f.movement.vy = -48;
         f.movement.meteorPhase = 'dive';
         f.movement.meteorImpactRadius = 6.8;
         f.movement.meteorDamageMult = 0.85;
@@ -1864,15 +1861,19 @@ export class CombatSystem {
       }
     }
 
-    // Hero-vs-Hero hits stay 0-knockback, while heavy Boss hits physically launch Heroes 8-20m WITHOUT silence lockout!
-    // NOTE: MovementEngine already integrates externalKnockVel (f.vel) every frame, so only integrate directly when solver is absent.
-    if (f.knockSlideTimer > 0) {
-      if (!this.movementEngine) {
-        f.pos.x += f.vel.x * dt;
-        f.pos.z += f.vel.z * dt;
+    // Heavy-hit knockback carry (21-27m snappy 0.48s flight, zero stun lock):
+    // Integrate f.vel ONCE here with exp(-2.6*dt) drag and pass zero to MovementEngine
+    // so MovementEngine's exp(-8.5*dt) never double-decays or cancels the knockback arc.
+    const isKnockFlying = f.knockSlideTimer > 0 && (f.vel.x * f.vel.x + f.vel.z * f.vel.z > 0.25);
+    if (isKnockFlying) {
+      f.pos.x += f.vel.x * dt;
+      f.pos.z += f.vel.z * dt;
+      f.vel.multiplyScalar(Math.exp(-2.6 * dt));
+      if (f.vel.lengthSq() < 0.25) {
+        f.vel.set(0, 0, 0);
+        f.knockSlideTimer = 0;
       }
-      f.vel.multiplyScalar(Math.exp(-2.8 * dt));
-    } else if (ENGINE_TUNING_100.heroesImmuneToHitPhysics) {
+    } else if (f.knockSlideTimer <= 0 && ENGINE_TUNING_100.heroesImmuneToHitPhysics) {
       f.vel.set(0, 0, 0);
       f.hitStunTimer = 0;
       f.stunTimer = 0;
@@ -1891,10 +1892,11 @@ export class CombatSystem {
         f.movement.superSpeedTimer > 0 ||
         f.movement.godModeTimer > 0 ||
         f.movement.speedHoriz > 20 ||
-        f.combatMove)
+        f.combatMove ||
+        (isKnockFlying && f.isPlayer))
     ) {
-      f.afterimageTimer = f.movement.speedHoriz > 26 ? 0.055 : 0.085;
-      const ghostCol = f.pendingSkill?.colorHex || f.combatMove?.colorHex || f.movement.profile.accentColorHex;
+      f.afterimageTimer = f.movement.speedHoriz > 26 ? 0.065 : 0.095;
+      const ghostCol = f.pendingSkill?.colorHex || f.combatMove?.colorHex || (isKnockFlying ? 0xf59e0b : f.movement.profile.accentColorHex);
       this.vfx.spawnAfterimage(f.pos.x, f.pos.y, f.pos.z, f.yaw, ghostCol);
     }
 
@@ -1904,16 +1906,19 @@ export class CombatSystem {
     let effectiveSpeedNorm = moveSpeedNorm;
     let solvedTerrainY: number | null = null;
     if (solver) {
+      // Let player keep 100% manual control; only mute AI counter-steering while flying back from a heavy knockback hit
+      const effectiveMoveInput =
+        !f.isPlayer && isKnockFlying && f.knockSlideTimer > 0.14 ? this._defaultMoveInput : moveInput || this._defaultMoveInput;
       const mRes = solver.stepFighterMovementPhysics(
         f.movement,
         f.pos,
         this._yawRef,
-        moveInput || this._defaultMoveInput,
+        effectiveMoveInput,
         dt,
         elapsed,
         arenaRadius,
         obstacles,
-        f.vel,
+        isKnockFlying ? this._zeroKnockVec : f.vel,
         {
           dead: f.dead,
           stunned: f.stunTimer > 0,
@@ -1940,11 +1945,12 @@ export class CombatSystem {
         f.aerialComboStep = 0;
       }
 
-      // Only hard overrides (death, stun, dodge roll, defensive block) suppress locomotion legs!
+      // Only hard overrides (death, stun, dodge roll, defensive block, active knockback flight) suppress locomotion legs!
       // All weapon swings & skills run on the Upper-Body Layer while legs keep running/jumping/flying!
       const lockFullBodyAnim =
         f.dead ||
         f.stunTimer > 0 ||
+        (isKnockFlying && f.knockSlideTimer > 0.15) ||
         f.animState === 'dodge' ||
         f.animState === 'roll' ||
         f.animState === 'block' ||
@@ -1962,6 +1968,8 @@ export class CombatSystem {
           f.animTimer = 0;
         }
         f.animState = mRes.animState;
+      } else if (isKnockFlying && !f.dead && f.knockSlideTimer > 0.15) {
+        f.animState = 'knockback';
       }
       effectiveSpeedNorm = Math.max(moveSpeedNorm, mRes.moveNorm);
     }
