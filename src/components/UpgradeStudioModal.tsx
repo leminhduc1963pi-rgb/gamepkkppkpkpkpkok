@@ -651,6 +651,8 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     >
                       <option value={30}>30 FPS</option>
                       <option value={60}>60 FPS</option>
+                      <option value={80}>80 FPS</option>
+                      <option value={90}>90 FPS</option>
                       <option value={120}>120 FPS</option>
                       <option value={144}>144 FPS</option>
                       <option value={240}>240 FPS (Siêu mượt)</option>

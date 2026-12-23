@@ -28,7 +28,7 @@ import {
 import { fixWebmDuration } from './webmDurationFix';
 
 export type VideoResolutionPreset = '720p' | '1080p' | '1440p' | '4k' | '8k';
-export type VideoFpsPreset = 30 | 60 | 120 | 144 | 240 | 250;
+export type VideoFpsPreset = 30 | 60 | 80 | 90 | 120 | 144 | 240 | 250;
 export type VideoAudioSourceMode = 'full_mix' | 'sfx_music_only' | 'voice_commentator_only' | 'silent';
 export type VideoCodecFamily = 'auto' | 'avc' | 'hevc' | 'av1' | 'vp9' | 'vp8';
 export type VideoContainerFormat = 'mp4' | 'webm';
