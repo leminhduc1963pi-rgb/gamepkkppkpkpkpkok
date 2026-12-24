@@ -667,6 +667,7 @@ export class BattleDialogueDirector {
     role: 'player' | 'ally' | 'enemy' | 'boss';
     gender?: DialogueGender;
     distanceToCam?: number;
+    worldPos?: { x: number; y: number; z: number };
     force?: boolean;
     speakAudio?: boolean;
   }): DialogueLineItem | null {
@@ -785,9 +786,9 @@ export class BattleDialogueDirector {
       expiresAt: Date.now() + 3400,
     });
 
-    // Audio playback through dedicated bus with spatial attenuation
+    // Audio playback through dedicated bus with 3D spatial HRTF routing
     if (this.voiceAudioEnabled && params.speakAudio !== false) {
-      void this.playLineWithTts(chosen, voice, params.role, prio, dist);
+      void this.playLineWithTts(chosen, voice, params.role, prio, dist, false, params.worldPos);
     }
 
     // Frequent natural multi-character A -> B -> C conversation chains in intense battles
@@ -805,14 +806,18 @@ export class BattleDialogueDirector {
         params.event === 'SIEGE_GATE_BREAK')
     ) {
       this.lastConversationMs = nowMs;
-      this.triggerConversationChain(params.event, params.speakerName);
+      this.triggerConversationChain(params.event, params.speakerName, params.worldPos);
     }
 
     return chosen;
   }
 
   /** Multi-Character Call-and-Response Conversation Engine (A -> B -> C) */
-  public triggerConversationChain(event: DialogueTriggerEvent, leadSpeakerName?: string) {
+  public triggerConversationChain(
+    event: DialogueTriggerEvent,
+    leadSpeakerName?: string,
+    anchorPos?: { x: number; y: number; z: number },
+  ) {
     if (this.conversations.length === 0 || this.intensityOverride === 'off') return;
     const matches = this.conversations.filter((c) => c.triggerEvent === event);
     const pool = matches.length > 0 ? matches : this.conversations;
@@ -866,7 +871,14 @@ export class BattleDialogueDirector {
             priority: 4,
             cooldownSec: 2,
           };
-          void this.playLineWithTts(fakeItem, voice, role, 4, 18);
+          const turnPos = anchorPos
+            ? {
+                x: anchorPos.x + (idx === 0 ? 0 : idx === 1 ? -5.5 : 5.5),
+                y: anchorPos.y,
+                z: anchorPos.z + (idx === 0 ? 0 : idx === 1 ? 3.2 : -3.2),
+              }
+            : undefined;
+          void this.playLineWithTts(fakeItem, voice, role, 4, 18, false, turnPos);
         }
       }, delayMs);
       this.conversationTimers.push(tid);
@@ -912,6 +924,7 @@ export class BattleDialogueDirector {
     priority: number,
     distanceToCam: number,
     force = false,
+    worldPos?: { x: number; y: number; z: number },
   ): Promise<boolean> {
     if (!this.director) return false;
     const ctx = this.director.mixer.ensureContext();
@@ -1071,37 +1084,44 @@ export class BattleDialogueDirector {
     airEq.gain.value = 1.1;
 
     const distAtten =
-      role === 'boss' || role === 'player'
+      worldPos || role === 'boss' || role === 'player'
         ? 1.0
         : Math.max(0.32, 1 - Math.min(1, distanceToCam / 115) * 0.68);
     const g = ctx.createGain();
     g.gain.value = distAtten * (role === 'boss' ? 0.84 : 0.75);
 
-    const outNode = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
-    if (outNode) {
-      outNode.pan.value = role === 'player' || role === 'boss' ? 0 : (Math.random() - 0.5) * 1.1;
-      src.connect(hpf).connect(lowEq).connect(deBox).connect(presenceEq).connect(airEq).connect(g).connect(outNode).connect(targetBus);
-    } else {
-      src.connect(hpf).connect(lowEq).connect(deBox).connect(presenceEq).connect(airEq).connect(g).connect(targetBus);
-    }
+    const spatialRoute =
+      worldPos && this.director.mixer.settings.spatialAudio && role !== 'player'
+        ? this.director.mixer.allocateRoute(busName, Math.min(4.0, Math.max(0.6, buf.duration || 1.4)), {
+            worldPos,
+            category: role === 'boss' ? 'boss' : 'dialogue',
+            priority: role === 'boss' ? 10 : 8,
+            bypassCulling: role === 'boss',
+            reverbSend: role === 'boss' ? 0.34 : 0.16,
+          })
+        : null;
+    const destNode: AudioNode = spatialRoute ? spatialRoute.input : targetBus;
 
-    if (typeof ctx.createDelay === 'function') {
+    src.connect(hpf).connect(lowEq).connect(deBox).connect(presenceEq).connect(airEq).connect(g).connect(destNode);
+
+    if (typeof ctx.createDelay === 'function' && !spatialRoute) {
       const ambDelay = ctx.createDelay(0.1);
       ambDelay.delayTime.value = role === 'boss' ? 0.026 : 0.013;
       const ambGain = ctx.createGain();
       ambGain.gain.value = g.gain.value * (role === 'boss' ? 0.14 : 0.06);
-      airEq.connect(ambDelay).connect(ambGain).connect(outNode || targetBus);
+      airEq.connect(ambDelay).connect(ambGain).connect(destNode);
     }
 
     // Duck crowd/music briefly for urgent Boss lines
     if (role === 'boss') {
-      this.director.mixer.triggerDucking(0.32, Math.min(2.6, buf.duration + 0.3));
+      this.director.mixer.triggerDucking(0.42, Math.min(1.25, buf.duration + 0.25));
     }
 
     this.activePriority = priority;
     const nodeEntry = { src, role, priority };
     this.activeVoiceNodes.push(nodeEntry);
     src.onended = () => {
+      spatialRoute?.release();
       const idx = this.activeVoiceNodes.indexOf(nodeEntry);
       if (idx >= 0) this.activeVoiceNodes.splice(idx, 1);
       if (this.activeVoiceNodes.length === 0) this.activePriority = 99;

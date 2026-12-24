@@ -1177,8 +1177,9 @@ export class EnemyManager {
           e.state = 'chase';
           if (e.kind === 'boss') {
             e.bossAnimState = 'roar';
-            cb.onBossAudio?.('awakening', e.kind, true, e.pos);
-            cb.onPlaySfx('roar', e.pos);
+            const roarPos = e.bossRig ? e.bossRig.getHeadWorldPos(new THREE.Vector3()) : e.pos;
+            cb.onBossAudio?.('awakening', e.kind, true, roarPos);
+            cb.onPlaySfx('roar', roarPos);
           }
         }
       } else if (e.state === 'flee') {
@@ -1231,7 +1232,8 @@ export class EnemyManager {
           e.bossAnimState = 'heavy_attack';
           this.vfx.spawnShockwave(e.pos.x, e.pos.y + 1.0, e.pos.z, 0xe11d48, 1.2, 14, 0.45);
           this.vfx.spawnAfterimage(e.pos.x, e.pos.y, e.pos.z, e.yaw, 0xe11d48);
-          cb.onBossAudio?.('charge', e.kind, true, e.pos);
+          const roarPos = e.bossRig ? e.bossRig.getHeadWorldPos(new THREE.Vector3()) : e.pos;
+          cb.onBossAudio?.('charge', e.kind, true, roarPos);
         }
       } else if (e.state === 'chase') {
         let yawDelta = 0;
@@ -1344,7 +1346,12 @@ export class EnemyManager {
               chosen.cooldownSec * (e.phase === 3 ? 0.65 : e.phase === 2 ? 0.78 : 0.90),
             );
             e.bossAnimState = e.phase === 3 ? 'roar' : 'skill_cast';
-            cb.onBossAudio?.('charge', e.kind, true, e.pos);
+            const castOrigin = e.bossRig
+              ? e.phase === 3
+                ? e.bossRig.getHeadWorldPos(new THREE.Vector3())
+                : new THREE.Vector3(e.pos.x, e.pos.y + Math.max(2.6, e.bossRig.headHeightLocal * 0.65), e.pos.z)
+              : e.pos;
+            cb.onBossAudio?.('charge', e.kind, true, castOrigin);
 
             if (
               chosen.kind === 'slam' ||
@@ -1374,7 +1381,10 @@ export class EnemyManager {
             e.pendingSkillMeta = undefined;
             e.pendingTarget.copy(targetPos);
             e.bossAnimState = e.phase >= 2 ? 'heavy_attack' : 'attack';
-            cb.onBossAudio?.('attack', e.kind, e.kind === 'boss', e.pos);
+            const atkOrigin = e.bossRig
+              ? new THREE.Vector3(e.pos.x, e.pos.y + Math.max(2.4, e.bossRig.headHeightLocal * 0.6), e.pos.z)
+              : new THREE.Vector3(e.pos.x, e.pos.y + Math.max(0.9, e.radius * 0.7), e.pos.z);
+            cb.onBossAudio?.('attack', e.kind, e.kind === 'boss', atkOrigin);
           } else if (e.kind === 'boss' && distToPlayer > 4.5) {
             // Smooth, wide-cadence tactical flank while waiting for melee swing (no rapid flip-spinning!)
             const strafeSign = ((Math.floor(elapsed * 0.32) + i) % 2 === 0) ? 1 : -1;
@@ -1449,7 +1459,10 @@ export class EnemyManager {
 
           if (e.kind === 'wraith' || e.pendingSkill === 'volley' || e.pendingSkill === 'breath_cone') {
             const count = e.pendingSkill === 'breath_cone' ? 5 : e.kind === 'boss' ? 4 : 1;
-            cb.onBossAudio?.('special', e.kind, e.kind === 'boss', e.pos);
+            const headPos = e.bossRig
+              ? e.bossRig.getHeadWorldPos(new THREE.Vector3())
+              : new THREE.Vector3(e.pos.x, e.pos.y + (e.kind === 'boss' ? 5.6 : 1.6), e.pos.z);
+            cb.onBossAudio?.('special', e.kind, e.kind === 'boss', headPos);
             for (let k = 0; k < count; k++) {
               const spread = (k - (count - 1) / 2) * (e.pendingSkill === 'breath_cone' ? 0.22 : 0.26);
               const ang = e.yaw + spread;
@@ -1713,6 +1726,7 @@ export class EnemyManager {
             this.vfx.spawnDebrisDust(e.pos.x, groundY, e.pos.z, e.kind === 'boss' ? 4.8 : 2.4, e.kind === 'boss' ? 12 : 6);
             if (e.kind === 'boss') {
               this.vfx.spawnShockwave(e.pos.x, groundY, e.pos.z, 0x94a3b8, 0.7, 7.2, 0.42);
+              cb.onBossAudio?.('movement', e.kind, true, e.pos);
             }
           }
         }
@@ -1733,6 +1747,9 @@ export class EnemyManager {
         e.bossRig.updateAnimation(dt, elapsed, e.bossAnimState || 'idle', e.phase, camDist, (strength) => {
           if (camDist < 70) {
             this.vfx.spawnDebrisDust(e.pos.x, e.pos.y, e.pos.z, 2.2 * strength, 4);
+          }
+          if (camDist < 120) {
+            cb.onBossAudio?.('movement', e.kind, true, e.pos);
           }
         });
       } else {

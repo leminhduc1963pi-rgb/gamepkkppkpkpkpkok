@@ -87,6 +87,9 @@ export interface HeroRig {
   weaponSocket: THREE.Group;
   getWeaponTipWorld: (out: THREE.Vector3) => THREE.Vector3;
   getWeaponBaseWorld: (out: THREE.Vector3) => THREE.Vector3;
+  getLeftFootWorld?: (out: THREE.Vector3) => THREE.Vector3;
+  getRightFootWorld?: (out: THREE.Vector3) => THREE.Vector3;
+  consumeFootstepSide?: () => 'left' | 'right' | null;
   applyAppearance: (appearance: FighterAppearance) => void;
   setEvolutionTier: (tier: EvolutionTier) => void;
   setShieldVisible: (visible: boolean) => void;
@@ -129,6 +132,9 @@ export function createHeroRig(
   let spinWasActive = false;
   let spinAngularVel = 0;
   let spinDirLocked = 1;
+  let pendingFootstepSide: 'left' | 'right' | null = null;
+  let prevGaitSin = 0;
+  let gaitActiveLastFrame = false;
 
   const geosToDispose: THREE.BufferGeometry[] = [];
   const matsToDispose: THREE.Material[] = [];
@@ -806,14 +812,20 @@ export function createHeroRig(
       const isCyber = outS === 'cong_nghe_tuong_lai';
       const isDark = outS === 'ma_gioi' || outS === 'di_gioi';
 
-      // Create sculpted tapered feather / blade wing geometry once per applyAppearance
-      const makeFeatherGeo = (len: number, wid: number) => {
+      // Create sculpted tapered feather / blade wing geometry once per applyAppearance (positive winding on both sides)
+      const makeFeatherGeo = (side: -1 | 1, len: number, wid: number) => {
         const shape = new THREE.Shape();
-        shape.moveTo(0, 0);
-        shape.quadraticCurveTo(len * 0.48, wid * 0.85, len, wid * 0.18);
-        shape.quadraticCurveTo(len * 0.52, -wid * 0.38, 0, -wid * 0.12);
+        if (side === 1) {
+          shape.moveTo(0, 0);
+          shape.quadraticCurveTo(len * 0.48, wid * 0.85, len, wid * 0.18);
+          shape.quadraticCurveTo(len * 0.52, -wid * 0.38, 0, -wid * 0.12);
+        } else {
+          shape.moveTo(0, 0);
+          shape.quadraticCurveTo(-len * 0.52, -wid * 0.38, -len, wid * 0.18);
+          shape.quadraticCurveTo(-len * 0.48, wid * 0.85, 0, -wid * 0.12);
+        }
         shape.closePath();
-        return new THREE.ExtrudeGeometry(shape, {
+        const geo = new THREE.ExtrudeGeometry(shape, {
           depth: 0.018,
           bevelEnabled: true,
           bevelSegments: 1,
@@ -821,6 +833,8 @@ export function createHeroRig(
           bevelSize: 0.008,
           bevelThickness: 0.008,
         });
+        geo.computeVertexNormals();
+        return geo;
       };
 
       const makeWing = (side: -1 | 1) => {
@@ -832,9 +846,9 @@ export function createHeroRig(
         wg.add(shoulderJoint);
 
         // Sculpted main wing spar (tapered cylinder + glowing socket orb)
-        const sparLen = isCyber ? 1.15 : 1.05;
+        const sparLen = isCyber ? 1.05 : 0.96;
         const spar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.018, 0.042, sparLen, 6),
+          new THREE.CylinderGeometry(0.018, 0.04, sparLen, 6),
           accentMat,
         );
         spar.rotation.z = side * -1.08;
@@ -848,18 +862,15 @@ export function createHeroRig(
         const featherCounts = isCyber ? 4 : isDragon ? 5 : 6;
         const fMat = isDark || isDragon ? primaryMat : wingEnergyMat;
         for (let p = 0; p < pairs; p++) {
-          const tierScale = 1 + p * 0.14;
+          const tierScale = 1 + p * 0.1;
           for (let k = 0; k < featherCounts; k++) {
             const t = k / Math.max(1, featherCounts - 1);
-            const len = (1.38 - t * 0.62) * tierScale;
-            const wid = isCyber ? 0.16 : isDragon ? 0.24 : 0.2;
-            const fGeo = makeFeatherGeo(len, wid);
+            const len = (1.12 - t * 0.46) * tierScale;
+            const wid = isCyber ? 0.13 : isDragon ? 0.18 : 0.15;
+            const fGeo = makeFeatherGeo(side, len, wid);
             const mesh = new THREE.Mesh(fGeo, k % 2 === 0 ? fMat : weaponGlowMat);
-            if (side === -1) {
-              mesh.scale.x = -1;
-            }
             const xOff = side * (0.14 + t * 0.16);
-            const yOff = (0.48 - t * 0.68) + p * 0.18;
+            const yOff = (0.46 - t * 0.64) + p * 0.16;
             const zOff = -0.03 - p * 0.07 - k * 0.015;
             mesh.position.set(xOff, yOff, zOff);
             mesh.rotation.z = side * (0.36 - t * 0.85);
@@ -1161,6 +1172,19 @@ export function createHeroRig(
       const cycle = elapsed * freq;
       const s = Math.sin(cycle);
       const c = Math.cos(cycle);
+      if (moveSpeedNorm > 0.08) {
+        if (gaitActiveLastFrame) {
+          if (prevGaitSin <= 0 && s > 0) {
+            pendingFootstepSide = 'left';
+          } else if (prevGaitSin >= 0 && s < 0) {
+            pendingFootstepSide = 'right';
+          }
+        }
+        prevGaitSin = s;
+        gaitActiveLastFrame = true;
+      } else {
+        gaitActiveLastFrame = false;
+      }
 
       hipY = (isSuper ? 0.96 : 1.01) + Math.abs(c) * (isSuper ? 0.11 : state === 'run' ? 0.08 : 0.04);
       spineX = isSuper ? 0.52 * Math.max(0.6, moveSpeedNorm) : state === 'run' ? 0.28 * moveSpeedNorm : 0.08;
@@ -1188,6 +1212,7 @@ export function createHeroRig(
       }
       capeX = (isSuper ? 1.32 : state === 'run' ? 0.76 : 0.34) + Math.sin(elapsed * 14) * 0.14;
     } else if (state === 'jump' || state === 'takeoff') {
+      gaitActiveLastFrame = false;
       const isTakeoff = state === 'takeoff';
       hipY = isTakeoff ? 1.14 : 1.05;
       rootRotX = isTakeoff ? 0.14 : 0.12;
@@ -2042,6 +2067,19 @@ export function createHeroRig(
     weaponSocket,
     getWeaponTipWorld: (out) => weaponTipMarker.getWorldPosition(out),
     getWeaponBaseWorld: (out) => weaponBaseMarker.getWorldPosition(out),
+    getLeftFootWorld: (out) => {
+      root.updateMatrixWorld(true);
+      return leftLeg.bootSlot.getWorldPosition(out);
+    },
+    getRightFootWorld: (out) => {
+      root.updateMatrixWorld(true);
+      return rightLeg.bootSlot.getWorldPosition(out);
+    },
+    consumeFootstepSide: () => {
+      const side = pendingFootstepSide;
+      pendingFootstepSide = null;
+      return side;
+    },
     applyAppearance,
     setEvolutionTier,
     setShieldVisible,

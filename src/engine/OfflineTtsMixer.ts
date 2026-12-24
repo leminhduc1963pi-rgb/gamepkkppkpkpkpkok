@@ -416,27 +416,32 @@ export function scheduleTtsWithAutoDucking(
   // Schedule each decoded AudioBuffer slice overlapping [windowStartSec, winEndSec]
   for (let i = 0; i < placed.length; i++) {
     const p = placed[i];
+    const buf = p.seg.audioBuffer;
+    if (!buf || !Number.isFinite(buf.duration) || buf.duration <= 0.02) continue;
     const overlapStart = Math.max(p.startSec, windowStartSec);
     const overlapEnd = Math.min(p.endSec, winEndSec);
     if (overlapEnd - overlapStart <= 0.015) continue;
 
-    localPlacedCount++;
-    const localStart = overlapStart - windowStartSec;
-    const localEnd = overlapEnd - windowStartSec;
-    const audioOffset = Math.max(0, (overlapStart - p.startSec) * p.playbackRate);
-    const maxPlaySrcDur = Math.max(0.01, p.seg.audioBuffer.duration - audioOffset);
-    const audioPlayDur = Math.min(maxPlaySrcDur, Math.max(0.015, (overlapEnd - overlapStart) * p.playbackRate));
+    const safeRate = Number.isFinite(p.playbackRate) ? Math.max(0.5, Math.min(1.5, p.playbackRate)) : 1.0;
+    const localStart = Math.max(0, Math.min(windowDurSec - 0.01, overlapStart - windowStartSec));
+    const localEnd = Math.max(localStart + 0.01, Math.min(windowDurSec, overlapEnd - windowStartSec));
+    const audioOffset = Math.max(0, Math.min(buf.duration - 0.015, (overlapStart - p.startSec) * safeRate));
+    const maxPlaySrcDur = buf.duration - audioOffset;
+    if (maxPlaySrcDur <= 0.01) continue;
+    const audioPlayDur = Math.min(maxPlaySrcDur, Math.max(0.01, (overlapEnd - overlapStart) * safeRate));
 
+    localPlacedCount++;
     const src = offlineCtx.createBufferSource();
-    src.buffer = p.seg.audioBuffer;
-    src.playbackRate.setValueAtTime(p.playbackRate, localStart);
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(safeRate, localStart);
 
     const lineGain = offlineCtx.createGain();
     lineGain.gain.setValueAtTime(1.0, localStart);
     // Clean tail fade only at true end of the speech segment
     if (overlapEnd >= p.endSec - 0.01 && localEnd - localStart > 0.08) {
-      lineGain.gain.setValueAtTime(1.0, Math.max(localStart, localEnd - 0.04));
-      lineGain.gain.linearRampToValueAtTime(0.001, localEnd);
+      const fadeStart = Math.max(localStart, localEnd - 0.04);
+      lineGain.gain.setValueAtTime(1.0, fadeStart);
+      lineGain.gain.linearRampToValueAtTime(0.001, Math.max(fadeStart + 0.005, localEnd));
     }
 
     src.connect(lineGain).connect(voiceBus);
@@ -458,58 +463,53 @@ export function scheduleTtsWithAutoDucking(
     }
   }
 
-  const duckStrength = Math.max(0.2, Math.min(0.92, config.duckingStrength));
+  const duckStrength = Math.max(0.2, Math.min(0.92, Number.isFinite(config.duckingStrength) ? config.duckingStrength : 0.72));
   const musicDuckGain = Math.max(0.08, 1 - duckStrength);
   const sfxDuckGain = Math.max(0.35, 1 - duckStrength * 0.45);
 
-  if (musicBus) {
-    musicBus.gain.setValueAtTime(1.0, 0);
+  const scheduleDuckBus = (bus: GainNode, duckGain: number, padIn: number, rampIn: number, padOut: number, rampOut: number) => {
+    bus.gain.setValueAtTime(1.0, 0);
+    let lastT = 0;
     for (const w of merged) {
       if (w.end < windowStartSec - 0.2 || w.start > winEndSec + 0.2) continue;
       const ws = w.start - windowStartSec;
       const we = w.end - windowStartSec;
       if (ws < 0 && we > 0) {
-        musicBus.gain.setValueAtTime(musicDuckGain, 0);
+        bus.gain.setValueAtTime(duckGain, 0);
       }
-      const rampInStart = Math.max(0, Math.min(windowDurSec, ws - 0.05));
-      const holdStart = Math.max(0, Math.min(windowDurSec, ws + 0.07));
-      const holdEnd = Math.max(holdStart, Math.min(windowDurSec, we - 0.16));
-      const restoreEnd = Math.max(holdEnd, Math.min(windowDurSec, we + 0.14));
+      const rampInStart = Math.max(lastT, Math.min(windowDurSec, ws - padIn));
+      const holdStart = Math.max(rampInStart, Math.min(windowDurSec, ws + rampIn));
+      const holdEnd = Math.max(holdStart, Math.min(windowDurSec, we - padOut));
+      const restoreEnd = Math.max(holdEnd, Math.min(windowDurSec, we + rampOut));
 
-      if (ws >= 0) {
-        musicBus.gain.setValueAtTime(1.0, rampInStart);
-        musicBus.gain.linearRampToValueAtTime(musicDuckGain, holdStart);
+      if (ws >= 0 && rampInStart < windowDurSec) {
+        bus.gain.setValueAtTime(1.0, rampInStart);
+        if (holdStart > rampInStart) {
+          bus.gain.linearRampToValueAtTime(duckGain, holdStart);
+        } else {
+          bus.gain.setValueAtTime(duckGain, holdStart);
+        }
       }
-      musicBus.gain.setValueAtTime(musicDuckGain, holdEnd);
+      bus.gain.setValueAtTime(duckGain, holdEnd);
       if (we <= windowDurSec) {
-        musicBus.gain.linearRampToValueAtTime(1.0, restoreEnd);
+        if (restoreEnd > holdEnd) {
+          bus.gain.linearRampToValueAtTime(1.0, restoreEnd);
+        } else {
+          bus.gain.setValueAtTime(1.0, restoreEnd);
+        }
+        lastT = restoreEnd;
+      } else {
+        lastT = holdEnd;
       }
     }
+  };
+
+  if (musicBus) {
+    scheduleDuckBus(musicBus, musicDuckGain, 0.05, 0.07, 0.16, 0.14);
   }
 
   if (sfxBus) {
-    sfxBus.gain.setValueAtTime(1.0, 0);
-    for (const w of merged) {
-      if (w.end < windowStartSec - 0.2 || w.start > winEndSec + 0.2) continue;
-      const ws = w.start - windowStartSec;
-      const we = w.end - windowStartSec;
-      if (ws < 0 && we > 0) {
-        sfxBus.gain.setValueAtTime(sfxDuckGain, 0);
-      }
-      const rampInStart = Math.max(0, Math.min(windowDurSec, ws - 0.04));
-      const holdStart = Math.max(0, Math.min(windowDurSec, ws + 0.06));
-      const holdEnd = Math.max(holdStart, Math.min(windowDurSec, we - 0.12));
-      const restoreEnd = Math.max(holdEnd, Math.min(windowDurSec, we + 0.12));
-
-      if (ws >= 0) {
-        sfxBus.gain.setValueAtTime(1.0, rampInStart);
-        sfxBus.gain.linearRampToValueAtTime(sfxDuckGain, holdStart);
-      }
-      sfxBus.gain.setValueAtTime(sfxDuckGain, holdEnd);
-      if (we <= windowDurSec) {
-        sfxBus.gain.linearRampToValueAtTime(1.0, restoreEnd);
-      }
-    }
+    scheduleDuckBus(sfxBus, sfxDuckGain, 0.04, 0.06, 0.12, 0.12);
   }
 
   return { placedCount: localPlacedCount };

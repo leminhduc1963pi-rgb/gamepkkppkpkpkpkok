@@ -1,3 +1,5 @@
+import type { AudioDiagnosticEntry } from './AudioTypes';
+
 export interface AudioBankAsset {
   id: string;
   name: string;
@@ -45,6 +47,9 @@ export interface SamplePlayOptions {
   maxGroupPolyphony?: number;
   groupKey?: string;
   onEnded?: () => void;
+  onNodeSpawned?: (node: AudioBufferSourceNode, estimatedStopSec: number) => void;
+  sourceId?: string;
+  eventId?: string;
 }
 
 export interface RecordedBankSample {
@@ -57,13 +62,19 @@ export interface RecordedBankSample {
   groupKey?: string;
 }
 
+interface TransientFailureInfo {
+  attempts: number;
+  retryAfterMs: number;
+  reason: string;
+}
+
 /**
  * Lazy-loading OGG/WAV Sample Bank & Variation Engine for the 500+ asset library.
- * Provides:
- * - On-demand fetch + Web Audio decodeAudioData caching with LRU safety
- * - Controlled pitch/gain/filter variation per trigger
- * - Anti-repeat ring history so the same sample never plays twice in a row
- * - Per-group polyphony caps to protect CPU/headroom in 100-1,000 fighter battles
+ * - On-demand fetch + Web Audio decodeAudioData caching with active-playback-safe LRU
+ * - Transient decode failures (suspended/closed ctx or temporary fetch hiccup) retry automatically
+ *   instead of permanently blacklisting assets
+ * - Structured error diagnostics for any load/decode/playback failure
+ * - Controlled pitch/gain/filter variation per trigger & anti-repeat ring history
  */
 export class AudioAssetBank {
   private indexPromise: Promise<AudioBankIndex | null> | null = null;
@@ -74,11 +85,15 @@ export class AudioAssetBank {
 
   private bufferCache = new Map<string, AudioBuffer>();
   private pendingDecodes = new Map<string, Promise<AudioBuffer | null>>();
-  private failedIds = new Set<string>();
+  private permanentFailedIds = new Set<string>();
+  private transientFailures = new Map<string, TransientFailureInfo>();
+  private playingAssetRefs = new Map<string, number>();
 
   // Anti-repeat history ring per group
   private recentHistory = new Map<string, string[]>();
-  private groupVoices = new Map<string, number>();
+  private groupVoices = new Map<string, number[]>();
+
+  private diagnosticReporter: ((entry: Omit<AudioDiagnosticEntry, 'timestampMs'>) => void) | null = null;
 
   // Offline export sample recorder (exact real samples played during offline frame stepping)
   private offlineClockFn: (() => number) | null = null;
@@ -86,6 +101,28 @@ export class AudioAssetBank {
   private offlineLastSampleByAsset = new Map<string, number>();
   private exportPreloadDone = false;
   private exportPreloadPromise: Promise<number> | null = null;
+
+  public setDiagnosticReporter(reporter: ((entry: Omit<AudioDiagnosticEntry, 'timestampMs'>) => void) | null) {
+    this.diagnosticReporter = reporter;
+  }
+
+  private reportDiagnostic(entry: Omit<AudioDiagnosticEntry, 'timestampMs'>) {
+    this.diagnosticReporter?.(entry);
+  }
+
+  public resetTransientFailures() {
+    this.transientFailures.clear();
+  }
+
+  public getBankStats() {
+    return {
+      cachedBuffers: this.bufferCache.size,
+      permanentFailedCount: this.permanentFailedIds.size,
+      transientFailedCount: this.transientFailures.size,
+      pendingDecodes: this.pendingDecodes.size,
+      indexLoaded: Boolean(this.index),
+    };
+  }
 
   public beginOfflineCapture(getTimeSec: () => number) {
     this.offlineClockFn = getTimeSec;
@@ -112,9 +149,25 @@ export class AudioAssetBank {
     if (typeof fetch === 'undefined') return null;
 
     this.indexPromise = fetch('/AUDIO/METADATA/audio_bank_index.json')
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} loading audio_bank_index.json`);
+        }
+        return res.json();
+      })
       .then((data: AudioBankIndex | null) => {
-        if (!data || !Array.isArray(data.assets)) return null;
+        if (!data || !Array.isArray(data.assets)) {
+          this.indexPromise = null;
+          this.reportDiagnostic({
+            sourceId: 'audio_bank_index',
+            eventId: 'ensureIndex',
+            bufferStatus: 'failed',
+            contextState: 'uninitialized',
+            playbackState: 'error',
+            reason: 'Malformed audio_bank_index.json payload',
+          });
+          return null;
+        }
         this.index = data;
         this.byId.clear();
         this.byCategory.clear();
@@ -139,7 +192,18 @@ export class AudioAssetBank {
         }
         return data;
       })
-      .catch(() => null);
+      .catch((err) => {
+        this.indexPromise = null;
+        this.reportDiagnostic({
+          sourceId: 'audio_bank_index',
+          eventId: 'ensureIndex',
+          bufferStatus: 'failed',
+          contextState: 'uninitialized',
+          playbackState: 'error',
+          reason: err instanceof Error ? err.message : String(err),
+        });
+        return null;
+      });
 
     return this.indexPromise;
   }
@@ -186,51 +250,118 @@ export class AudioAssetBank {
           return await cachedRes.arrayBuffer();
         }
         const netRes = await fetch(url);
-        if (!netRes.ok) throw new Error(`HTTP ${netRes.status}`);
+        if (!netRes.ok) {
+          const err = new Error(`HTTP ${netRes.status}`);
+          (err as Error & { httpStatus?: number }).httpStatus = netRes.status;
+          throw err;
+        }
         cache.put(url, netRes.clone()).catch(() => {});
         return await netRes.arrayBuffer();
       }
-    } catch {
+    } catch (err) {
+      const httpStatus = (err as { httpStatus?: number } | null)?.httpStatus;
+      if (httpStatus === 404 || httpStatus === 410) throw err;
       // Fall through to standard fetch when Cache API is blocked/unavailable
     }
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      (err as Error & { httpStatus?: number }).httpStatus = res.status;
+      throw err;
+    }
     return await res.arrayBuffer();
+  }
+
+  private evictIdleBufferIfFull() {
+    if (this.bufferCache.size < 400) return;
+    // Never evict an AudioBuffer that currently has an active playing source!
+    for (const key of this.bufferCache.keys()) {
+      if ((this.playingAssetRefs.get(key) || 0) <= 0) {
+        this.bufferCache.delete(key);
+        return;
+      }
+    }
   }
 
   public async loadBuffer(ctx: AudioContext, id: string): Promise<AudioBuffer | null> {
     const existingBuf = this.bufferCache.get(id);
     if (existingBuf) {
-      // Touch LRU order so frequently used samples remain pinned across exports
+      // Touch LRU order so frequently used samples remain pinned across gameplay & exports
       this.bufferCache.delete(id);
       this.bufferCache.set(id, existingBuf);
       return existingBuf;
     }
-    if (this.failedIds.has(id)) return null;
+    if (!ctx || ctx.state === 'closed') {
+      this.reportDiagnostic({
+        sourceId: id,
+        eventId: 'loadBuffer',
+        bufferStatus: 'missing',
+        contextState: ctx ? ctx.state : 'uninitialized',
+        playbackState: 'blocked',
+        reason: 'AudioContext closed or unavailable during decode request',
+      });
+      return null;
+    }
+    if (this.permanentFailedIds.has(id)) return null;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const transient = this.transientFailures.get(id);
+    if (transient && nowMs < transient.retryAfterMs) {
+      return null;
+    }
+
     const existing = this.pendingDecodes.get(id);
     if (existing) return existing;
 
     await this.ensureIndex();
     const asset = this.byId.get(id);
-    if (!asset || typeof fetch === 'undefined') return null;
+    if (!asset || typeof fetch === 'undefined') {
+      if (!asset && this.index) {
+        this.permanentFailedIds.add(id);
+      }
+      return null;
+    }
 
-    const promise = this.fetchAudioBytesWithPersistentCache(asset.oggUrl)
-      .then((arr) => ctx.decodeAudioData(arr))
-      .then((decoded) => {
-        // Keep up to 400 decoded AudioBuffers hot in RAM across gameplay & repeated video exports
-        if (this.bufferCache.size >= 400) {
-          const oldestKey = this.bufferCache.keys().next().value;
-          if (oldestKey) this.bufferCache.delete(oldestKey);
+    const promise = (async (): Promise<AudioBuffer | null> => {
+      try {
+        const arr = await this.fetchAudioBytesWithPersistentCache(asset.oggUrl);
+        if (ctx.state === 'closed') {
+          throw new Error('Context closed before decodeAudioData');
         }
+        const decoded = await ctx.decodeAudioData(arr);
+        this.evictIdleBufferIfFull();
         this.bufferCache.set(id, decoded);
+        this.transientFailures.delete(id);
         this.pendingDecodes.delete(id);
         return decoded;
-      })
-      .catch(() => {
-        this.failedIds.add(id);
+      } catch (err) {
         this.pendingDecodes.delete(id);
+        const httpStatus = (err as { httpStatus?: number } | null)?.httpStatus;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (httpStatus === 404 || httpStatus === 410) {
+          this.permanentFailedIds.add(id);
+        } else {
+          const prevAttempts = this.transientFailures.get(id)?.attempts || 0;
+          const nextAttempts = prevAttempts + 1;
+          // Backoff retry (1.2s -> 3.0s -> 6.0s) instead of permanently blacklisting!
+          const backoffMs = Math.min(8000, 1200 * Math.pow(2, Math.min(3, nextAttempts - 1)));
+          this.transientFailures.set(id, {
+            attempts: nextAttempts,
+            retryAfterMs: (typeof performance !== 'undefined' ? performance.now() : Date.now()) + backoffMs,
+            reason: msg,
+          });
+        }
+        this.reportDiagnostic({
+          sourceId: id,
+          eventId: `decode:${asset.oggUrl}`,
+          bufferStatus: 'failed',
+          contextState: ctx.state,
+          playbackState: 'error',
+          reason: msg,
+        });
         return null;
-      });
+      }
+    })();
 
     this.pendingDecodes.set(id, promise);
     return promise;
@@ -242,7 +373,7 @@ export class AudioAssetBank {
    */
   public warmCoreSamples(ctx: AudioContext) {
     this.ensureIndex().then((idx) => {
-      if (!idx) return;
+      if (!idx || ctx.state === 'closed') return;
       const coreIds: string[] = [
         // Kick picks across categories (extra punchy/hard/boss for visceral hit layering)
         'kick_001', 'kick_011', 'kick_021', 'kick_022', 'kick_031', 'kick_041', 'kick_051',
@@ -256,12 +387,7 @@ export class AudioAssetBank {
         'flight_whoosh_01', 'flight_dive_01', 'dash_flash_01', 'dash_teleport_01',
         'cine_drop_01', 'cine_riser_01',
       ];
-      for (const id of coreIds) {
-        if (this.byId.has(id)) {
-          this.loadBuffer(ctx, id).catch(() => {});
-        }
-      }
-      // Warm rich combat/impact/weapon/explosion pools so hits sound heavy & metallic immediately
+      // Warm all core combat/impact/weapon/explosion/movement/flight/dash/jump pools in gentle batches so boot stays snappy
       const warmCounts: Record<string, number> = {
         COMBAT: 10,
         IMPACTS: 10,
@@ -269,13 +395,35 @@ export class AudioAssetBank {
         EXPLOSIONS: 8,
         MONSTERS: 5,
         FOOTSTEPS: 6,
+        FLIGHT: 10,
+        DASH: 8,
+        JUMP: 11,
+        MOVEMENT: 6,
       };
+      const queue: string[] = [...coreIds];
+      const queued = new Set<string>(coreIds);
       for (const [cat, count] of Object.entries(warmCounts)) {
         const list = this.byCategory.get(cat) || [];
         for (let i = 0; i < Math.min(count, list.length); i++) {
-          this.loadBuffer(ctx, list[i].id).catch(() => {});
+          const id = list[i].id;
+          if (!queued.has(id)) {
+            queued.add(id);
+            queue.push(id);
+          }
         }
       }
+      const runBatched = async () => {
+        const batchSize = 6;
+        for (let i = 0; i < queue.length; i += batchSize) {
+          if (ctx.state === 'closed') break;
+          const batch = queue.slice(i, i + batchSize).filter((id) => this.byId.has(id) && !this.bufferCache.has(id));
+          if (batch.length > 0) {
+            await Promise.all(batch.map((id) => this.loadBuffer(ctx, id)));
+          }
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 16));
+        }
+      };
+      void runBatched();
     });
   }
 
@@ -307,6 +455,10 @@ export class AudioAssetBank {
         BOSSES: 6,
         MONSTERS: 5,
         FOOTSTEPS: 5,
+        FLIGHT: 10,
+        DASH: 8,
+        JUMP: 11,
+        MOVEMENT: 6,
         KICK: 6,
         BASS: 5,
         WEATHER: 4,
@@ -316,7 +468,7 @@ export class AudioAssetBank {
       const idsToLoad: string[] = [];
       const seen = new Set<string>();
       const addId = (id: string) => {
-        if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.failedIds.has(id)) {
+        if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.permanentFailedIds.has(id)) {
           seen.add(id);
           idsToLoad.push(id);
         }
@@ -338,14 +490,14 @@ export class AudioAssetBank {
       const deadlineMs = performance.now() + 5500;
       const loadWithTimeout = (id: string) =>
         Promise.race([
-          this.loadBuffer(ctx, id).catch(() => null),
+          this.loadBuffer(ctx, id),
           new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2200)),
         ]);
 
       let done = 0;
       const batchSize = 20;
       for (let i = 0; i < total; i += batchSize) {
-        if (performance.now() >= deadlineMs) break;
+        if (performance.now() >= deadlineMs || ctx.state === 'closed') break;
         const batch = idsToLoad.slice(i, i + batchSize);
         await Promise.all(batch.map((id) => loadWithTimeout(id)));
         done += batch.length;
@@ -369,7 +521,7 @@ export class AudioAssetBank {
     const missing: string[] = [];
     const seen = new Set<string>();
     for (const id of ids) {
-      if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.failedIds.has(id)) {
+      if (!seen.has(id) && this.byId.has(id) && !this.bufferCache.has(id) && !this.permanentFailedIds.has(id)) {
         seen.add(id);
         missing.push(id);
       }
@@ -379,10 +531,10 @@ export class AudioAssetBank {
     const deadlineMs = performance.now() + maxWaitMs;
     const batchSize = 16;
     for (let i = 0; i < missing.length; i += batchSize) {
-      if (performance.now() >= deadlineMs) break;
+      if (performance.now() >= deadlineMs || ctx.state === 'closed') break;
       const batch = missing.slice(i, i + batchSize);
       await Promise.race([
-        Promise.all(batch.map((id) => this.loadBuffer(ctx, id).catch(() => null))),
+        Promise.all(batch.map((id) => this.loadBuffer(ctx, id))),
         new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
       ]);
     }
@@ -398,27 +550,49 @@ export class AudioAssetBank {
     id: string,
     opts?: SamplePlayOptions,
   ): boolean {
+    if (!ctx || ctx.state === 'closed') {
+      this.reportDiagnostic({
+        sourceId: opts?.sourceId || id,
+        eventId: opts?.eventId || id,
+        bufferStatus: this.bufferCache.has(id) ? 'ready' : 'missing',
+        contextState: ctx ? ctx.state : 'uninitialized',
+        playbackState: 'blocked',
+        reason: 'AudioContext closed before sample playback',
+      });
+      return false;
+    }
     const buf = this.bufferCache.get(id);
     if (!buf) {
       // Trigger background load for future plays without stalling this frame
-      this.loadBuffer(ctx, id).catch(() => {});
+      void this.loadBuffer(ctx, id);
       return false;
     }
 
     const groupKey = opts?.groupKey || 'default';
     const maxPoly = opts?.maxGroupPolyphony ?? 10;
-    const curPoly = this.groupVoices.get(groupKey) || 0;
-    if (curPoly >= maxPoly) return false;
+    const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let activeList = this.groupVoices.get(groupKey);
+    if (activeList) {
+      for (let i = activeList.length - 1; i >= 0; i--) {
+        if (nowPerf >= activeList[i]) activeList.splice(i, 1);
+      }
+    } else {
+      activeList = [];
+      this.groupVoices.set(groupKey, activeList);
+    }
+    if (activeList.length >= maxPoly) return false;
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = Boolean(opts?.loop);
 
-    const pitchMin = opts?.pitchMin ?? 1.0;
-    const pitchMax = opts?.pitchMax ?? 1.0;
+    const pitchMin = Number.isFinite(opts?.pitchMin) ? Number(opts?.pitchMin) : 1.0;
+    const pitchMax = Number.isFinite(opts?.pitchMax) ? Number(opts?.pitchMax) : 1.0;
     const jitterRate = pitchMin === pitchMax ? pitchMin : pitchMin + Math.random() * (pitchMax - pitchMin);
-    const effectiveRate = (opts?.rate ?? 1.0) * jitterRate;
-    const effectiveGain = Math.max(0.001, Math.min(0.82, opts?.gain ?? 0.52));
+    const rawRate = (Number.isFinite(opts?.rate) ? Number(opts?.rate) : 1.0) * jitterRate;
+    const effectiveRate = Math.max(0.25, Math.min(3.0, Number.isFinite(rawRate) ? rawRate : 1.0));
+    const rawGain = Number.isFinite(opts?.gain) ? Number(opts?.gain) : 0.52;
+    const effectiveGain = Math.max(0.001, Math.min(0.82, rawGain));
 
     // Mirror exact real sample trigger into OfflineAudioContext recorder during offline video export
     if (this.offlineClockFn && this.offlineRecordedSamples.length < 60000) {
@@ -442,32 +616,62 @@ export class AudioAssetBank {
     const g = ctx.createGain();
     g.gain.setValueAtTime(effectiveGain, ctx.currentTime);
 
-    if (opts?.filterCutoffHz && typeof ctx.createBiquadFilter === 'function') {
+    let filterNode: BiquadFilterNode | null = null;
+    if (opts?.filterCutoffHz && Number.isFinite(opts.filterCutoffHz) && typeof ctx.createBiquadFilter === 'function') {
       const f = ctx.createBiquadFilter();
       f.type = opts.filterType ?? 'lowpass';
       f.frequency.setValueAtTime(Math.max(60, Math.min(18000, opts.filterCutoffHz)), ctx.currentTime);
       src.connect(f).connect(g).connect(dest);
+      filterNode = f;
     } else {
       src.connect(g).connect(dest);
     }
 
-    this.groupVoices.set(groupKey, curPoly + 1);
-    src.onended = () => {
-      const prev = this.groupVoices.get(groupKey) || 1;
-      this.groupVoices.set(groupKey, Math.max(0, prev - 1));
+    // Track true duration (never truncated arbitrarily to 4s so VoicePool protects long samples!)
+    const actualDurSec = opts?.loop ? 8.0 : Math.max(0.08, (buf.duration || 0.5) / effectiveRate);
+    const estDurMs = Math.max(120, actualDurSec * 1000 + 80);
+    const expiresAt = nowPerf + estDurMs;
+    activeList.push(expiresAt);
+    this.playingAssetRefs.set(id, (this.playingAssetRefs.get(id) || 0) + 1);
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      const curRef = this.playingAssetRefs.get(id) || 0;
+      if (curRef <= 1) this.playingAssetRefs.delete(id);
+      else this.playingAssetRefs.set(id, curRef - 1);
+
+      const list = this.groupVoices.get(groupKey);
+      if (list) {
+        const idx = list.indexOf(expiresAt);
+        if (idx >= 0) list.splice(idx, 1);
+      }
       try {
         src.disconnect();
+        filterNode?.disconnect();
         g.disconnect();
-      } catch {}
+      } catch {
+        // Ignore already disconnected source nodes on context shutdown
+      }
       opts?.onEnded?.();
     };
+    src.onended = cleanup;
 
     try {
+      opts?.onNodeSpawned?.(src, actualDurSec);
       src.start(ctx.currentTime);
       return true;
-    } catch {
-      const prev = this.groupVoices.get(groupKey) || 1;
-      this.groupVoices.set(groupKey, Math.max(0, prev - 1));
+    } catch (err) {
+      cleanup();
+      this.reportDiagnostic({
+        sourceId: opts?.sourceId || id,
+        eventId: opts?.eventId || id,
+        bufferStatus: 'ready',
+        contextState: ctx.state,
+        playbackState: 'error',
+        reason: err instanceof Error ? err.message : String(err),
+      });
       return false;
     }
   }
@@ -484,36 +688,57 @@ export class AudioAssetBank {
   ): boolean {
     const pool = subCategory ? this.getBySubCategory(category, subCategory) : this.getByCategory(category);
     if (!pool.length) {
-      this.ensureIndex().catch(() => {});
+      void this.ensureIndex();
       return false;
     }
     const groupKey = opts?.groupKey || (subCategory ? `${category}:${subCategory}` : category);
     const cachedPool = pool.filter((a) => this.bufferCache.has(a.id));
     if (!cachedPool.length) {
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      this.loadBuffer(ctx, pick.id).catch(() => {});
+      const retryPool = pool.filter((a) => !this.permanentFailedIds.has(a.id));
+      const pickPool = retryPool.length > 0 ? retryPool : pool;
+      const pick = pickPool[Math.floor(Math.random() * pickPool.length)];
+      void this.loadBuffer(ctx, pick.id);
       return false;
     }
     const chosen = this.pickRandomNonRepeating(cachedPool, groupKey, 4);
     if (!chosen) return false;
     // Also opportunistically warm one uncached neighbor for richer rotation over time
     if (cachedPool.length < Math.min(8, pool.length)) {
-      const uncached = pool.find((a) => !this.bufferCache.has(a.id) && !this.failedIds.has(a.id));
-      if (uncached) this.loadBuffer(ctx, uncached.id).catch(() => {});
+      const uncached = pool.find((a) => !this.bufferCache.has(a.id) && !this.permanentFailedIds.has(a.id));
+      if (uncached) void this.loadBuffer(ctx, uncached.id);
     }
     return this.playCached(ctx, dest, chosen.id, { ...opts, groupKey });
   }
 
   public async previewAsset(ctx: AudioContext, dest: AudioNode, id: string, gain = 0.85): Promise<boolean> {
     const buf = await this.loadBuffer(ctx, id);
-    if (!buf) return false;
-    return this.playCached(ctx, dest, id, { gain, maxGroupPolyphony: 6, groupKey: 'preview' });
+    if (!buf) {
+      this.reportDiagnostic({
+        sourceId: id,
+        eventId: 'previewAsset',
+        bufferStatus: 'failed',
+        contextState: ctx.state,
+        playbackState: 'error',
+        reason: this.transientFailures.get(id)?.reason || 'Asset buffer unavailable after loadBuffer()',
+      });
+      return false;
+    }
+    return this.playCached(ctx, dest, id, {
+      gain,
+      maxGroupPolyphony: 6,
+      groupKey: 'preview',
+      sourceId: id,
+      eventId: 'previewAsset',
+    });
   }
 
   public dispose() {
     this.bufferCache.clear();
     this.pendingDecodes.clear();
+    this.transientFailures.clear();
+    this.playingAssetRefs.clear();
     this.recentHistory.clear();
     this.groupVoices.clear();
+    this.diagnosticReporter = null;
   }
 }

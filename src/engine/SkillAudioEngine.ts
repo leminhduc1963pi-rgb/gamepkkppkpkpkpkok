@@ -36,6 +36,7 @@ export interface SkillAudioContextHint {
   skillId?: string;
   slot?: number;
   category9?: string;
+  isPlayerCaster?: boolean;
 }
 
 export interface SkillAudioFingerprint {
@@ -146,6 +147,8 @@ export function resolveSkillSignature(hint: SkillAudioContextHint): SkillSoundSi
 }
 
 export class SkillAudioEngine {
+  private activeRoute: AllocatedRoute | null = null;
+
   constructor(private readonly mixer: AudioMixer) {}
 
   public playSkillStage(
@@ -155,15 +158,33 @@ export class SkillAudioEngine {
   ) {
     const fp = computeSkillAudioFingerprint(hint);
     const sig = fp.signature;
-    const key = `sk2_${fp.keyTag}_${stage}`;
-    if (!this.mixer.canTrigger(key, stage === 'impact' || stage === 'explosion' ? 34 : 42)) return;
-
     const worldPos = typeof posOrDist === 'number' ? undefined : posOrDist;
     const fallbackDist = typeof posOrDist === 'number' ? posOrDist : 0;
+    const distEstimate = worldPos
+      ? Math.hypot(
+          worldPos.x - this.mixer.listenerPos.x,
+          worldPos.y - this.mixer.listenerPos.y,
+          worldPos.z - this.mixer.listenerPos.z,
+        )
+      : fallbackDist;
+
+    // Cull extremely distant non-player skills early so offscreen AI heroes don't flood the mixer
+    if (!hint.isPlayerCaster && distEstimate > 145) return;
+
+    const key = `sk2_${fp.keyTag}_${stage}`;
+    const minIntervalMs =
+      !hint.isPlayerCaster && distEstimate > 65
+        ? 165
+        : stage === 'impact' || stage === 'explosion'
+          ? 34
+          : 42;
+    if (!this.mixer.canTrigger(key, minIntervalMs)) return;
+
     const isUlt = Boolean(hint.isUltimate || sig === 'cosmic_explosion');
 
-    // Dramatic ducking on ultimate or heavy spatial distortions so skills punch cleanly
+    // Only duck mix when ultimate/distortion occurs near enough to matter to the listener
     if (
+      distEstimate <= 65 &&
       (isUlt || sig === 'time_crystal' || sig === 'meteor_drop' || sig === 'black_hole_devour') &&
       (stage === 'explosion' || stage === 'impact' || stage === 'charging')
     ) {
@@ -171,27 +192,40 @@ export class SkillAudioEngine {
     }
 
     const dur = isUlt ? 1.05 : stage === 'explosion' || stage === 'shockwave' ? 0.85 : 0.55;
+    const skillPriority = isUlt
+      ? (hint.isPlayerCaster || distEstimate < 50 ? 10 : 7)
+      : stage === 'impact' || stage === 'explosion'
+        ? 8
+        : 6;
     const route = this.mixer.allocateRoute(isUlt ? 'cinematic' : 'skills', dur, {
       worldPos,
-      priority: isUlt ? 10 : stage === 'impact' || stage === 'explosion' ? 8 : 6,
-      maxDistance: isUlt ? 240 : 145,
+      priority: skillPriority,
+      maxDistance: isUlt ? (hint.isPlayerCaster ? 185 : 145) : (hint.isPlayerCaster ? 140 : 110),
       pitchScale: fp.pitchFactor,
       reverbSend: sig === 'time_crystal' || sig === 'energy_dome' || sig === 'black_hole_devour' ? 0.45 : 0.32,
+      sourceId: `skill_${hint.skillId || sig}`,
+      eventId: `${sig}:${stage}`,
     });
     if (!route) return;
 
     const scalarAtten = worldPos ? 1.0 : 1 / (1 + Math.max(0, fallbackDist) * 0.05);
     const amp = Math.min(1.45, (isUlt ? 1.28 : 1.0) * scalarAtten);
 
-    if (stage === 'casting' || stage === 'charging') {
-      this.playCastSignature(route, fp, stage === 'charging', amp);
-    } else if (stage === 'release' || stage === 'projectile') {
-      this.playReleaseSignature(route, fp, amp);
-    } else if (stage === 'dissipation') {
-      this.playDissipationSignature(route, fp, amp);
-    } else {
-      // impact / explosion / shockwave
-      this.playImpactSignature(route, fp, stage, amp);
+    const prevRoute = this.activeRoute;
+    this.activeRoute = route;
+    try {
+      if (stage === 'casting' || stage === 'charging') {
+        this.playCastSignature(route, fp, stage === 'charging', amp);
+      } else if (stage === 'release' || stage === 'projectile') {
+        this.playReleaseSignature(route, fp, amp);
+      } else if (stage === 'dissipation') {
+        this.playDissipationSignature(route, fp, amp);
+      } else {
+        // impact / explosion / shockwave
+        this.playImpactSignature(route, fp, stage, amp);
+      }
+    } finally {
+      this.activeRoute = prevRoute;
     }
   }
 
@@ -201,6 +235,8 @@ export class SkillAudioEngine {
       priority: 10,
       bypassCulling: true,
       reverbSend: 0.35,
+      sourceId: `skill_preview_${sig}`,
+      eventId: `preview_${sig}`,
     });
     if (!route) return;
     if (sig === 'cosmic_explosion' || sig === 'time_crystal') {
@@ -211,7 +247,13 @@ export class SkillAudioEngine {
       pattern: sig === 'reverse_gravity' ? undefined : sig,
       effect: sig === 'reverse_gravity' ? 'reverseGravity' : undefined,
     });
-    this.playImpactSignature(route, fp, sig === 'cosmic_explosion' ? 'explosion' : 'impact', 1.15);
+    const prevRoute = this.activeRoute;
+    this.activeRoute = route;
+    try {
+      this.playImpactSignature(route, fp, sig === 'cosmic_explosion' ? 'explosion' : 'impact', 1.15);
+    } finally {
+      this.activeRoute = prevRoute;
+    }
   }
 
   // =========================================================================
@@ -528,17 +570,37 @@ export class SkillAudioEngine {
     type: OscillatorType,
     peak: number,
   ) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(24, fStart), when);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), when + Math.max(0.03, dur));
-    g.gain.setValueAtTime(0.0008, when);
-    g.gain.linearRampToValueAtTime(Math.max(0.001, peak), when + Math.min(0.022, dur * 0.25));
-    g.gain.exponentialRampToValueAtTime(0.0005, when + Math.max(0.04, dur));
-    osc.connect(g).connect(dest);
-    osc.start(when);
-    osc.stop(when + dur + 0.04);
+    if (ctx.state === 'closed') return;
+    if (!Number.isFinite(when) || !Number.isFinite(fStart) || !Number.isFinite(fEnd) || !Number.isFinite(dur) || !Number.isFinite(peak)) return;
+    const safeDur = Math.max(0.04, Math.min(3.5, dur));
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(24, Math.min(18000, fStart)), when);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, Math.min(18000, fEnd)), when + safeDur);
+      g.gain.setValueAtTime(0.0008, when);
+      g.gain.linearRampToValueAtTime(Math.max(0.001, Math.min(0.6, peak)), when + Math.min(0.022, safeDur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0005, when + safeDur);
+      osc.connect(g).connect(dest);
+      const offsetSec = Math.max(0, when - ctx.currentTime);
+      this.activeRoute?.trackNode(osc, offsetSec + safeDur + 0.05);
+      osc.start(when);
+      osc.stop(when + safeDur + 0.04);
+    } catch (err) {
+      this.mixer.logDiagnostic(
+        {
+          sourceId: 'SkillAudioEngine',
+          eventId: 'tone',
+          bufferStatus: 'procedural',
+          contextState: ctx.state,
+          playbackState: 'error',
+          reason: err instanceof Error ? err.message : String(err),
+        },
+        'skill_tone_err',
+        2000,
+      );
+    }
   }
 
   private noise(
@@ -551,20 +613,40 @@ export class SkillAudioEngine {
     fEnd: number,
     peak: number,
   ) {
+    if (ctx.state === 'closed') return;
     const buf = this.mixer.noisePink || this.mixer.noiseWhite;
     if (!buf) return;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const f = ctx.createBiquadFilter();
-    f.type = filterType;
-    f.frequency.setValueAtTime(Math.max(40, fStart), when);
-    f.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), when + Math.max(0.03, dur));
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0008, when);
-    g.gain.linearRampToValueAtTime(Math.max(0.001, peak), when + Math.min(0.02, dur * 0.22));
-    g.gain.exponentialRampToValueAtTime(0.0005, when + Math.max(0.04, dur));
-    src.connect(f).connect(g).connect(dest);
-    src.start(when);
-    src.stop(when + dur + 0.04);
+    if (!Number.isFinite(when) || !Number.isFinite(dur) || !Number.isFinite(fStart) || !Number.isFinite(fEnd) || !Number.isFinite(peak)) return;
+    const safeDur = Math.max(0.04, Math.min(3.5, dur));
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = filterType;
+      f.frequency.setValueAtTime(Math.max(40, Math.min(18000, fStart)), when);
+      f.frequency.exponentialRampToValueAtTime(Math.max(40, Math.min(18000, fEnd)), when + safeDur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0008, when);
+      g.gain.linearRampToValueAtTime(Math.max(0.001, Math.min(0.6, peak)), when + Math.min(0.02, safeDur * 0.22));
+      g.gain.exponentialRampToValueAtTime(0.0005, when + safeDur);
+      src.connect(f).connect(g).connect(dest);
+      const offsetSec = Math.max(0, when - ctx.currentTime);
+      this.activeRoute?.trackNode(src, offsetSec + safeDur + 0.05);
+      src.start(when);
+      src.stop(when + safeDur + 0.04);
+    } catch (err) {
+      this.mixer.logDiagnostic(
+        {
+          sourceId: 'SkillAudioEngine',
+          eventId: 'noise',
+          bufferStatus: 'procedural',
+          contextState: ctx.state,
+          playbackState: 'error',
+          reason: err instanceof Error ? err.message : String(err),
+        },
+        'skill_noise_err',
+        2000,
+      );
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Disc3, Play, RotateCcw, Search, Sliders, Sparkles, Volume2, X } from 'lucide-react';
 import { AudioBankAsset, AudioBankIndex } from '../engine/AudioAssetBank';
+import { AudioHealthSnapshot } from '../engine/AudioMixer';
 import {
   AudioOutputMode,
   AudioSettings,
@@ -21,6 +22,20 @@ interface AudioSettingsModalProps {
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AudioSettings>) => void;
   onPreviewTest: (kind: 'weapon' | 'thunder' | 'boss') => void;
+  onPreviewSpatialDirection?: (
+    dir: 'left' | 'right' | 'front' | 'back' | 'above' | 'below' | 'far' | 'occluded',
+  ) => void;
+  audioDebugEnabled?: boolean;
+  onToggleAudioDebug?: (enabled: boolean) => void;
+  getSpatialStats?: () => {
+    pooledPannersInUse: number;
+    pooledPannersTotal: number;
+    hrtfVoicesActive: number;
+    positionalAnchorsActive: number;
+    crowdAggregatedCount: number;
+  } | null;
+  getAudioHealth?: () => AudioHealthSnapshot | null;
+  onResetAudio?: () => boolean;
   onPreviewSkill: (sig: SkillSoundSignature) => void;
   onLoadLibraryIndex?: () => Promise<AudioBankIndex | null>;
   onPreviewAsset?: (assetId: string) => Promise<boolean>;
@@ -53,10 +68,10 @@ const VOLUME_CONTROLS: Array<{
 ];
 
 const QUALITY_OPTIONS: Array<{ id: SoundQuality; label: string }> = [
-  { id: 'low', label: 'Thấp (18 Kênh)' },
-  { id: 'medium', label: 'Trung (28 Kênh)' },
-  { id: 'high', label: 'Cao (40 Kênh)' },
-  { id: 'ultra', label: 'Ultra (52 Kênh)' },
+  { id: 'low', label: 'Thấp (24 Kênh)' },
+  { id: 'medium', label: 'Trung (36 Kênh)' },
+  { id: 'high', label: 'Cao (52 Kênh)' },
+  { id: 'ultra', label: 'Ultra (68 Kênh)' },
 ];
 
 const OUTPUT_OPTIONS: Array<{ id: AudioOutputMode; label: string }> = [
@@ -116,6 +131,12 @@ export function AudioSettingsModal({
   onClose,
   onUpdateSettings,
   onPreviewTest,
+  onPreviewSpatialDirection,
+  audioDebugEnabled = false,
+  onToggleAudioDebug,
+  getSpatialStats,
+  getAudioHealth,
+  onResetAudio,
   onPreviewSkill,
   onLoadLibraryIndex,
   onPreviewAsset,
@@ -126,6 +147,16 @@ export function AudioSettingsModal({
   const [catFilter, setCatFilter] = useState<string>('KICK');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [health, setHealth] = useState<AudioHealthSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!open || !getAudioHealth) return;
+    setHealth(getAudioHealth());
+    const id = window.setInterval(() => {
+      setHealth(getAudioHealth());
+    }, 450);
+    return () => window.clearInterval(id);
+  }, [open, getAudioHealth]);
 
   useEffect(() => {
     if (!open || bankIndex || loadingIdx || !onLoadLibraryIndex) return;
@@ -175,7 +206,18 @@ export function AudioSettingsModal({
                 Đạo Diễn Âm Thanh AAA Pro (300+ Kick & Bass · CC0 SFX)
               </h2>
               <p className="text-[11px] text-[#cbb88f] font-mono-tabular">
-                {audioUnlocked ? 'WebAudio: Đang Hoạt Động' : 'WebAudio: Chờ Kích Hoạt'} · {audioStateLabel} · Nhạc: {musicMoodLabel} ({audioBpm} BPM) · Vang: {audioReverbEnv} · Kênh: {activeVoices}
+                {(() => {
+                  const sp = open ? getSpatialStats?.() : null;
+                  const spText = sp
+                    ? ` · Pool 3D: ${sp.pooledPannersInUse}/${sp.pooledPannersTotal} · HRTF: ${sp.hrtfVoicesActive}`
+                    : '';
+                  const ctxText = health
+                    ? `${health.contextState} · Peak ${health.livePeakDb} dB`
+                    : audioUnlocked
+                      ? 'Đang Hoạt Động'
+                      : 'Chờ Kích Hoạt';
+                  return `WebAudio: ${ctxText} · ${audioStateLabel} · Nhạc: ${musicMoodLabel} (${audioBpm} BPM) · Vang: ${audioReverbEnv} · Kênh: ${activeVoices}${spText}`;
+                })()}
               </p>
             </div>
           </div>
@@ -263,8 +305,8 @@ export function AudioSettingsModal({
               })}
             </div>
 
-            {/* Spatial Audio & Dynamic Music Toggles */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#8a7243]/35">
+            {/* Spatial Audio, Dynamic Music & Opt-In Debug Mode Toggles */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 border-t border-[#8a7243]/35">
               <button
                 onClick={() => onUpdateSettings({ spatialAudio: !settings.spatialAudio })}
                 className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs font-semibold transition-colors ${
@@ -273,7 +315,7 @@ export function AudioSettingsModal({
                     : 'border-[#8a7243]/40 bg-[#19140e] text-[#9f8f70]'
                 }`}
               >
-                <span>Âm Thanh Không Gian 3D</span>
+                <span>Âm Thanh 3D</span>
                 <span>{settings.spatialAudio ? 'BẬT' : 'TẮT'}</span>
               </button>
 
@@ -285,9 +327,23 @@ export function AudioSettingsModal({
                     : 'border-[#8a7243]/40 bg-[#19140e] text-[#9f8f70]'
                 }`}
               >
-                <span>Nhạc Thích Ứng Kick/Bass</span>
+                <span>Nhạc Thích Ứng</span>
                 <span>{settings.dynamicMusic ? 'BẬT' : 'TẮT'}</span>
               </button>
+
+              {onToggleAudioDebug && (
+                <button
+                  onClick={() => onToggleAudioDebug(!audioDebugEnabled)}
+                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs font-semibold transition-colors ${
+                    audioDebugEnabled
+                      ? 'border-cyan-400/80 bg-cyan-950/50 text-cyan-200'
+                      : 'border-[#8a7243]/40 bg-[#19140e] text-[#9f8f70]'
+                  }`}
+                >
+                  <span>Debug 3D (F8)</span>
+                  <span>{audioDebugEnabled ? 'BẬT' : 'TẮT'}</span>
+                </button>
+              )}
             </div>
 
             {/* Sound Quality & Output Mode */}
@@ -354,13 +410,57 @@ export function AudioSettingsModal({
                 </button>
               </div>
 
-              <button
-                onClick={() => onUpdateSettings({ ...DEFAULT_AUDIO_SETTINGS })}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#8a7243]/60 bg-[#181410] hover:bg-[#272018] text-xs font-medium text-[#cbb88f]"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Mặc Định
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onResetAudio && (
+                  <button
+                    onClick={() => {
+                      onResetAudio();
+                      if (getAudioHealth) setHealth(getAudioHealth());
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-emerald-400/70 bg-[#10261b] hover:bg-[#173626] text-xs font-bold text-emerald-200"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-300" /> Khởi Động Lại Audio & Thử Loa
+                  </button>
+                )}
+                <button
+                  onClick={() => onUpdateSettings({ ...DEFAULT_AUDIO_SETTINGS })}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#8a7243]/60 bg-[#181410] hover:bg-[#272018] text-xs font-medium text-[#cbb88f]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Mặc Định
+                </button>
+              </div>
             </div>
+
+            {onPreviewSpatialDirection && (
+              <div className="space-y-2 rounded-lg border border-[#8a7243]/45 bg-[#18130d]/90 p-3">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-[#f3d58a]">Kiểm Tra Định Hướng 3D HRTF (6 Trục + Vật Cản)</span>
+                  <span className="text-[#cbb88f]">Đeo tai nghe để nghe rõ 6 hướng & vật cản</span>
+                </div>
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                  {(
+                    [
+                      ['left', 'Trái'],
+                      ['right', 'Phải'],
+                      ['front', 'Trước'],
+                      ['back', 'Sau'],
+                      ['above', 'Trên'],
+                      ['below', 'Dưới'],
+                      ['far', 'Xa'],
+                      ['occluded', 'Sau Tường'],
+                    ] as const
+                  ).map(([dir, label]) => (
+                    <button
+                      key={dir}
+                      onClick={() => onPreviewSpatialDirection(dir)}
+                      className="px-2 py-1.5 rounded border border-[#8a7243]/55 bg-[#120e0a] hover:bg-[#2a2117] text-[11px] font-semibold text-[#efe6cf] transition-colors"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="p-4 space-y-3 max-h-[75vh] flex flex-col">

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   CheckCircle2,
+  Copy,
   Cpu,
   Film,
   Mic,
@@ -9,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
   Square,
+  Trash2,
   Users,
   Volume2,
   X,
@@ -31,7 +34,6 @@ import {
   VideoCodecFamily,
   VideoContainerFormat,
   VideoExportConfig,
-  VideoExportMode,
   VideoExportStatus,
   VideoFpsPreset,
   VideoResolutionPreset,
@@ -572,7 +574,7 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     </h3>
                     <p className="text-xs text-[#b9aa8a]">
                       Kết xuất từng khung hình ở đúng độ phân giải mục tiêu (HD → 8K), vẽ trực tiếp HUD trên Canvas 2D,
-                      mã hóa phần cứng H.264/HEVC/AV1/VP9 đến 250 FPS và đóng gói .MP4 / .WEBM (tự dự phòng MediaRecorder nếu cần).
+                      mã hóa phần cứng H.264/HEVC/AV1/VP9 đến 250 FPS và đóng gói .MP4 / .WEBM nội bộ (đã xóa hoàn toàn chế độ quay màn hình MediaRecorder).
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -585,20 +587,15 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     </button>
                     <button
                       onClick={onToggleSyncedRecord}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border text-xs font-bold whitespace-nowrap shrink-0 ${
+                      disabled={!recording && !videoStatus?.webCodecsSupported}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50 ${
                         recording
                           ? 'bg-rose-600 hover:bg-rose-500 border-rose-300 text-white'
                           : 'bg-emerald-700 hover:bg-emerald-600 border-emerald-400 text-white'
                       }`}
                     >
                       {recording ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      {recording
-                        ? videoConfig.exportMode === 'offline_webcodecs' &&
-                          videoConfig.clipDurationSec <= 7200 &&
-                          videoStatus?.webCodecsSupported
-                          ? 'Hủy Kết Xuất'
-                          : 'Dừng & Tải Video'
-                        : 'Bắt Đầu Xuất Video'}
+                      {recording ? 'Hủy Kết Xuất' : 'Bắt Đầu Xuất Video'}
                     </button>
                   </div>
                 </div>
@@ -607,13 +604,11 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                   <label className="space-y-1">
                     <span className="text-[11px] text-[#b9aa8a]">Cơ chế kết xuất</span>
                     <select
-                      value={videoConfig.exportMode}
-                      disabled={recording}
-                      onChange={(e) => updateVideo({ exportMode: e.target.value as VideoExportMode })}
-                      className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
+                      value="offline_webcodecs"
+                      disabled
+                      className="w-full rounded bg-[#1b1510] border border-emerald-500/40 px-2 py-1.5 text-xs text-emerald-300 font-semibold"
                     >
-                      <option value="offline_webcodecs">Zero-Copy WebCodecs + OPFS</option>
-                      <option value="mediarecorder_fallback">MediaRecorder Trực Tiếp</option>
+                      <option value="offline_webcodecs">Zero-Copy WebCodecs + OPFS (Vẽ Nội Bộ)</option>
                     </select>
                   </label>
 
@@ -625,7 +620,18 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       onChange={(e) => {
                         const res = e.target.value as VideoResolutionPreset;
                         const recBitrate =
-                          res === '8k' ? 120 : res === '4k' ? 45 : res === '1440p' ? 24 : res === '1080p' ? 16 : 8;
+                          res === '8k' || res === 'tiktok_8k'
+                            ? 120
+                            : res === '4k' || res === 'tiktok_4k'
+                              ? 45
+                              : res === '1440p' ||
+                                  res === 'tiktok_1440p' ||
+                                  res === 'portrait_4_5_2k' ||
+                                  res === 'square_2k'
+                                ? 24
+                                : res === '720p' || res === 'tiktok_720p'
+                                  ? 8
+                                  : 16;
                         updateVideo({
                           resolution: res,
                           bitrateMbps: Math.max(videoConfig.bitrateMbps, recBitrate),
@@ -633,11 +639,28 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       }}
                       className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
                     >
-                      <option value="720p">720p HD (1280×720)</option>
-                      <option value="1080p">1080p Full HD (1920×1080)</option>
-                      <option value="1440p">1440p 2K QHD (2560×1440)</option>
-                      <option value="4k">4K UHD (3840×2160)</option>
-                      <option value="8k">8K UHD (7680×4320)</option>
+                      <optgroup label="Khung Dọc 9:16 (TikTok / YouTube Shorts / Reels)">
+                        <option value="tiktok_720p">9:16 HD — 720×1280 (Nhẹ)</option>
+                        <option value="tiktok_1080p">9:16 Full HD — 1080×1920 (Chuẩn TikTok / Shorts)</option>
+                        <option value="tiktok_1440p">9:16 2K — 1440×2560 (Sắc nét)</option>
+                        <option value="tiktok_4k">9:16 4K UHD — 2160×3840 (Ultra Shorts)</option>
+                        <option value="tiktok_8k">9:16 8K UHD — 4320×7680 (Master Dọc)</option>
+                      </optgroup>
+                      <optgroup label="Khung Dọc Feed &amp; Vuông (IG / FB / YT / TikTok)">
+                        <option value="portrait_4_5_1080">4:5 Dọc Feed — 1080×1350 (IG/FB/YT)</option>
+                        <option value="portrait_4_5_2k">4:5 Dọc 2K — 1440×1800 (Sắc nét)</option>
+                        <option value="portrait_3_4_1080">3:4 Dọc — 1080×1440 (TikTok/Reels)</option>
+                        <option value="portrait_2_3_1080">2:3 Dọc — 1080×1620 (YT Vertical)</option>
+                        <option value="square_1080">1:1 Vuông — 1080×1080 (TikTok/YT/FB)</option>
+                        <option value="square_2k">1:1 Vuông 2K — 1440×1440 (Master)</option>
+                      </optgroup>
+                      <optgroup label="Khung Ngang 16:9 (YouTube / Điện Ảnh)">
+                        <option value="720p">16:9 HD — 1280×720</option>
+                        <option value="1080p">16:9 Full HD — 1920×1080</option>
+                        <option value="1440p">16:9 2K QHD — 2560×1440</option>
+                        <option value="4k">16:9 4K UHD — 3840×2160</option>
+                        <option value="8k">16:9 8K UHD — 7680×4320</option>
+                      </optgroup>
                     </select>
                   </label>
 
@@ -705,7 +728,6 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       <option value={900}>15 phút (MP4 Offline · OPFS)</option>
                       <option value={3600}>1 tiếng (MP4 Offline · OPFS / Nét cao)</option>
                       <option value={7200}>2 tiếng (Tối đa MP4 Offline · OPFS + Full Âm Thanh)</option>
-                      <option value={10800}>3 tiếng (Quay trực tiếp MediaRecorder · Tự dừng)</option>
                     </select>
                   </label>
 
@@ -769,8 +791,8 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       }`}
                     >
                       {videoStatus.webCodecsSupported
-                        ? 'WebCodecs Phần Cứng: Sẵn Sàng'
-                        : 'Trình duyệt thiếu WebCodecs → Tự dự phòng MediaRecorder'}
+                        ? 'WebCodecs Offline: Sẵn Sàng (Không dùng quay màn hình)'
+                        : 'Trình duyệt thiếu WebCodecs — Không thể xuất video offline'}
                     </span>
                   )}
                 </div>
@@ -780,9 +802,7 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular">
                       <span className="text-amber-300 font-semibold truncate">{videoStatus.phaseLabel}</span>
                       <span className="text-[#efe6cf] shrink-0">
-                        {videoStatus.modeUsed === 'offline_webcodecs'
-                          ? `${videoStatus.framesEncoded}/${videoStatus.totalFrames} frames (${videoStatus.progressPct}%)`
-                          : `${videoStatus.estimatedSizeMb.toFixed(1)} MB (${videoStatus.progressPct}%)`}
+                        {`${videoStatus.framesEncoded}/${videoStatus.totalFrames} frames (${videoStatus.progressPct}%)`}
                       </span>
                     </div>
                     <div className="h-1.5 w-full rounded bg-slate-900 overflow-hidden">
@@ -839,6 +859,111 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                   </div>
                 )}
               </section>
+
+              {/* Bảng Thông Báo Lỗi & Nhật Ký Kết Xuất trực tiếp bên dưới */}
+              {videoStatus && (
+                <section
+                  className={`rounded-lg border p-3.5 space-y-2.5 ${
+                    videoStatus.lastError
+                      ? 'border-rose-500/80 bg-[#230e12]'
+                      : videoStatus.logs.some((l) => l.level === 'warn')
+                        ? 'border-amber-500/60 bg-[#1c150b]'
+                        : 'border-[#8a7243]/45 bg-[#120e0a]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AlertTriangle
+                        className={`w-4 h-4 shrink-0 ${
+                          videoStatus.lastError
+                            ? 'text-rose-400'
+                            : videoStatus.logs.some((l) => l.level === 'warn')
+                              ? 'text-amber-300'
+                              : 'text-emerald-400'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <h3
+                          className={`text-xs font-bold ${
+                            videoStatus.lastError ? 'text-rose-200' : 'text-[#f3d58a]'
+                          }`}
+                        >
+                          Bảng Thông Báo Lỗi &amp; Nhật Ký Kết Xuất (Giai đoạn: {videoStatus.currentStage})
+                        </h3>
+                        <p className="text-[11px] text-[#b9aa8a]">
+                          {videoStatus.lastError
+                            ? `Có lỗi tại bước ${videoStatus.lastErrorStage || videoStatus.currentStage}`
+                            : videoStatus.logs.length > 0
+                              ? `Đang ghi nhận ${videoStatus.logs.length} dòng nhật ký · ${videoStatus.logs.filter((l) => l.level === 'warn').length} cảnh báo`
+                              : 'Chưa có lỗi nào. Mọi bước vẽ video, lồng tiếng TTS, trộn âm thanh và đóng gói MP4 sẽ hiện trực tiếp tại đây.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={videoStatus.logs.length === 0 && !videoStatus.lastError}
+                        onClick={() => {
+                          const text = [
+                            videoStatus.lastError ? `[LỖI CUỐI] ${videoStatus.lastError}` : '',
+                            ...videoStatus.logs.map((l) => `[${l.timeLabel}] [${l.level.toUpperCase()}] [${l.stage}] ${l.message}`),
+                          ]
+                            .filter(Boolean)
+                            .join('\n');
+                          void navigator.clipboard?.writeText(text).then(
+                            () => onToast('Đã sao chép toàn bộ nhật ký lỗi kết xuất!'),
+                            () => onToast('Không sao chép tự động được — anh bôi đen bảng để copy.'),
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#8a7243]/60 bg-[#1e1812] hover:bg-[#2c2218] disabled:opacity-40 text-[11px] font-semibold text-[#efe6cf]"
+                      >
+                        <Copy className="w-3 h-3" /> Sao Chép
+                      </button>
+                      <button
+                        type="button"
+                        disabled={videoStatus.logs.length === 0 && !videoStatus.lastError}
+                        onClick={() => {
+                          api.clearVideoExportLogs();
+                          setVideoStatus(api.getVideoStatus());
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#8a7243]/60 bg-[#1e1812] hover:bg-[#2c2218] disabled:opacity-40 text-[11px] font-semibold text-[#efe6cf]"
+                      >
+                        <Trash2 className="w-3 h-3" /> Xóa Log
+                      </button>
+                    </div>
+                  </div>
+
+                  {videoStatus.lastError && (
+                    <div className="rounded border border-rose-400/70 bg-rose-950/75 px-3 py-2 text-xs text-rose-100 font-mono-tabular break-words select-text">
+                      <span className="font-bold text-rose-300">LỖI: </span>
+                      {videoStatus.lastError}
+                    </div>
+                  )}
+
+                  {videoStatus.logs.length > 0 && (
+                    <div className="max-h-36 overflow-y-auto rounded border border-[#8a7243]/35 bg-[#0c0907] p-2 space-y-1 font-mono-tabular text-[11px] select-text">
+                      {videoStatus.logs
+                        .slice()
+                        .reverse()
+                        .map((entry) => (
+                          <div
+                            key={entry.id}
+                            className={`leading-snug break-words ${
+                              entry.level === 'error'
+                                ? 'text-rose-300 font-semibold'
+                                : entry.level === 'warn'
+                                  ? 'text-amber-300'
+                                  : 'text-[#cbd5e1]'
+                            }`}
+                          >
+                            <span className="text-[#8d7d60]">[{entry.timeLabel}]</span>{' '}
+                            <span className="text-sky-300">[{entry.stage}]</span> {entry.message}
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </section>
+              )}
 
               {ttsConfig && (
                 <section className="rounded-lg border border-[#8a7243]/45 bg-[#120e0a] p-4 space-y-3">

@@ -224,6 +224,8 @@ export class VoiceSystem {
       priority: Math.max(5, Math.min(10, priority + 4)),
       reverbSend,
       maxDistance,
+      sourceId: `voice_${cacheKey.split(':')[0] || 'npc'}`,
+      eventId: cacheKey,
     });
     if (!route) return;
 
@@ -236,6 +238,8 @@ export class VoiceSystem {
     const g = ctx.createGain();
     g.gain.setValueAtTime(gainLevel, now);
     src.connect(g).connect(input);
+    const durSec = buf.duration / Math.max(0.75, Math.min(1.35, dopplerScale));
+    route.trackNode(src, durSec + 0.05);
     src.start(now);
   }
 
@@ -251,6 +255,8 @@ export class VoiceSystem {
       worldPos,
       priority: prio,
       reverbSend: 0.1,
+      sourceId: `grunt_${profile}`,
+      eventId: `effort_${kind}`,
     });
     if (!route) return;
     const { ctx, now, input } = route;
@@ -272,6 +278,7 @@ export class VoiceSystem {
     g.gain.linearRampToValueAtTime(kind === 'shout' ? 0.08 : 0.045, now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
     osc.connect(f).connect(g).connect(input);
+    route.trackNode(osc, 0.2);
     osc.start(now);
     osc.stop(now + 0.18);
   }

@@ -201,13 +201,20 @@ interface MountRigInstance {
   tail: THREE.Object3D | null;
 }
 
-function makeWingBladeGeo(span: number, chord: number): THREE.ExtrudeGeometry {
+function makeWingBladeGeo(side: -1 | 1, span: number, chord: number): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  shape.lineTo(span * 0.45, chord * 0.45);
-  shape.lineTo(span, chord * 0.25);
-  shape.lineTo(span * 0.85, -chord * 0.35);
-  shape.lineTo(span * 0.35, -chord * 0.42);
+  if (side === 1) {
+    shape.lineTo(span * 0.45, chord * 0.45);
+    shape.lineTo(span, chord * 0.25);
+    shape.lineTo(span * 0.85, -chord * 0.35);
+    shape.lineTo(span * 0.35, -chord * 0.42);
+  } else {
+    shape.lineTo(-span * 0.35, -chord * 0.42);
+    shape.lineTo(-span * 0.85, -chord * 0.35);
+    shape.lineTo(-span, chord * 0.25);
+    shape.lineTo(-span * 0.45, chord * 0.45);
+  }
   shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: 0.05,
@@ -217,6 +224,7 @@ function makeWingBladeGeo(span: number, chord: number): THREE.ExtrudeGeometry {
     bevelSegments: 2,
   });
   geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -325,9 +333,8 @@ export class MountSystem {
           root.add(rotorRing);
           wheels.push(rotorRing);
 
-          const fin = new THREE.Mesh(this.trackGeo(makeWingBladeGeo(1.75, 0.9)), bodyMat);
+          const fin = new THREE.Mesh(this.trackGeo(makeWingBladeGeo(side as -1 | 1, 1.75, 0.9)), bodyMat);
           fin.position.set(side * 0.55, 0.85, -0.35);
-          if (side === -1) fin.scale.x = -1;
           root.add(fin);
           wings.push(fin);
         }
@@ -413,9 +420,8 @@ export class MountSystem {
           for (const side of [-1, 1]) {
             const wg = new THREE.Group();
             wg.position.set(side * 0.34, 1.16 + p * 0.14, zOff);
-            const wingGeo = this.trackGeo(makeWingBladeGeo(span, 1.05));
+            const wingGeo = this.trackGeo(makeWingBladeGeo(side as -1 | 1, span, 1.05));
             const blade = new THREE.Mesh(wingGeo, trimMat);
-            if (side === -1) blade.scale.x = -1;
             wg.add(blade);
             wg.userData = { side, phaseOffset: p * 0.85 };
             root.add(wg);

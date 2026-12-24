@@ -67,7 +67,7 @@ import { VirtualTouchOverlay } from './components/VirtualTouchOverlay';
 import { MinecraftReflexOverlay } from './components/MinecraftReflexOverlay';
 import { HubTabId, WebGameHubModal } from './components/WebGameHubModal';
 import { DEFAULT_APPEARANCE, INITIAL_INVENTORY, INITIAL_QUESTS } from './data/gameData';
-import { AudioSettings, DEFAULT_AUDIO_SETTINGS } from './engine/AudioTypes';
+import { AudioDebugSnapshot, AudioSettings, DEFAULT_AUDIO_SETTINGS } from './engine/AudioTypes';
 import type { DialogueSubtitleItem } from './engine/BattleDialogueDirector';
 import { CHARACTER_DATABASE } from './engine/CharacterDatabase';
 import { getEvolutionTier } from './engine/EvolutionDatabase';
@@ -91,16 +91,13 @@ import {
   ActivityLogEntry,
   applyWebThemeToDom,
   CareerStatsState,
-  GameScreenshotItem,
   HallOfFameEntry,
   loadCareerStats,
   loadHallOfFame,
-  loadScreenshots,
   loadWebSettings,
   PATCH_NOTES,
   saveCareerStats,
   saveHallOfFame,
-  saveScreenshots,
   saveWebSettings,
   WebPlatformSettings,
 } from './platform/webPlatformStore';
@@ -436,7 +433,6 @@ function GameAppInner() {
     return bumped;
   });
   const [hallOfFame, setHallOfFame] = useState<HallOfFameEntry[]>(() => loadHallOfFame());
-  const [screenshots, setScreenshots] = useState<GameScreenshotItem[]>(() => loadScreenshots());
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([]);
   const [activityFeedOpen, setActivityFeedOpen] = useState(false);
   const [fpsHistory, setFpsHistory] = useState<number[]>([]);
@@ -450,6 +446,8 @@ function GameAppInner() {
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     initialSave.settings.audioSettings || DEFAULT_AUDIO_SETTINGS,
   );
+  const [audioDebugEnabled, setAudioDebugEnabled] = useState(false);
+  const [audioDebugSnap, setAudioDebugSnap] = useState<AudioDebugSnapshot | null>(null);
   const [movementKeybinds, setMovementKeybinds] = useState<MovementKeybinds>(
     initialSave.settings.movementKeybinds || {
       ...DEFAULT_MOVEMENT_KEYBINDS,
@@ -593,6 +591,23 @@ function GameAppInner() {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
+
+  // Poll 3D Audio Debug Snapshot strictly ONLY when Audio Debug Mode is opted into (0 overhead in default play)
+  useEffect(() => {
+    if (!audioDebugEnabled) {
+      setAudioDebugSnap(null);
+      return;
+    }
+    const updateSnap = () => {
+      const eng = engineRef.current;
+      if (eng && eng.isAudioDebugEnabled()) {
+        setAudioDebugSnap(eng.getAudioDebugSnapshot());
+      }
+    };
+    updateSnap();
+    const timer = window.setInterval(updateSnap, 250);
+    return () => window.clearInterval(timer);
+  }, [audioDebugEnabled]);
 
   // Hydrate Online Portal Bootstrap, Existing Session & ?player=@handle Deep Link on Mount
   useEffect(() => {
@@ -833,6 +848,7 @@ function GameAppInner() {
       },
       onToast: (msg) => showToast(msg),
       onWebGLContextLost: (lost) => setWebglLost(lost),
+      onAudioDebugChange: (enabled) => setAudioDebugEnabled(enabled),
     });
 
     engineRef.current = engine;
@@ -876,50 +892,6 @@ function GameAppInner() {
       engineRef.current = null;
     };
   }, [showToast]);
-
-  const handleCaptureScreenshot = useCallback(
-    (hideHud: boolean) => {
-      const engine = engineRef.current;
-      if (!engine) return;
-      const doSnap = () => {
-        const dataUrl = engine.captureScreenshotDataUrl();
-        if (!dataUrl) {
-          showToast('Không thể chụp ảnh WebGL lúc này.');
-          return;
-        }
-        const item: GameScreenshotItem = {
-          id: `${Date.now()}`,
-          createdAt: Date.now(),
-          dataUrl,
-          heroName: hud.characterName,
-          mapName: hud.mapName,
-          withoutHud: hideHud,
-        };
-        setScreenshots((prev) => {
-          const next = [item, ...prev].slice(0, 12);
-          saveScreenshots(next);
-          return next;
-        });
-        setCareer((prev) => {
-          const next = { ...prev, screenshotsTaken: prev.screenshotsTaken + 1 };
-          saveCareerStats(next);
-          return next;
-        });
-        pushActivity('media', `Đã chụp ảnh Photo Mode (${hud.mapName})`);
-        showToast('Đã chụp ảnh chiến trường! Xem & tải trong Cổng Game → Ảnh Chụp.');
-      };
-      if (hideHud) {
-        setDockCollapsed(true);
-        window.requestAnimationFrame(() => {
-          doSnap();
-          window.setTimeout(() => setDockCollapsed(false), 180);
-        });
-      } else {
-        doSnap();
-      }
-    },
-    [hud.characterName, hud.mapName, pushActivity, showToast],
-  );
 
   // Career stats playtime, FPS sparkline & achievement unlock watcher (ref-backed, zero per-second churn)
   useEffect(() => {
@@ -1058,9 +1030,6 @@ function GameAppInner() {
         e.preventDefault();
         setHubInitialTab(e.code === 'F1' ? 'controls' : 'overview');
         setOpenModal((m) => (m === 'hub' ? 'none' : 'hub'));
-      } else if (e.code === 'F9') {
-        e.preventDefault();
-        handleCaptureScreenshot(false);
       } else if (e.code === 'F11') {
         e.preventDefault();
         void toggleFullscreen();
@@ -1068,7 +1037,7 @@ function GameAppInner() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleCaptureScreenshot, toggleFullscreen, afkOverlayVisible, commandPaletteOpen, authModalOpen, openModal]);
+  }, [toggleFullscreen, afkOverlayVisible, commandPaletteOpen, authModalOpen, openModal]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -1118,10 +1087,7 @@ function GameAppInner() {
             return null;
           });
           const url = URL.createObjectURL(blob);
-          const modeNote =
-            status.modeUsed === 'offline_webcodecs'
-              ? `${status.framesEncoded} frames · ${status.targetFps} FPS`
-              : `${status.durationSec}s · ${status.targetFps} FPS`;
+          const modeNote = `${status.framesEncoded} frames · ${status.targetFps} FPS`;
           setExportedVideo({
             url,
             filename,
@@ -1168,15 +1134,9 @@ function GameAppInner() {
       setRecording(true);
       const st = api.getVideoStatus();
       setVideoProgress(st);
-      if (st.modeUsed === 'offline_webcodecs') {
-        showToast(
-          `Đang kết xuất Offline (${st.resolutionLabel} · ${st.targetFps}fps · WebCodecs) — Vui lòng chờ hoàn tất!`,
-        );
-      } else {
-        showToast(
-          `Đang quay dự phòng MediaRecorder (${st.resolutionLabel} · ${st.targetFps}fps · ${st.audioTracks} audio track) — Nhấn Dừng để lưu!`,
-        );
-      }
+      showToast(
+        `Đang kết xuất Offline (${st.resolutionLabel} · ${st.targetFps}fps · WebCodecs) — Vui lòng chờ hoàn tất!`,
+      );
     }
   }, [recording, showToast]);
 
@@ -1670,14 +1630,12 @@ function GameAppInner() {
                   <>
                     <Square className="w-3 h-3 fill-current" />
                     <span className="font-mono-tabular">
-                      {videoProgress?.modeUsed === 'offline_webcodecs'
-                        ? `Xuất ${videoProgress.progressPct}%`
-                        : `Dừng (${formatDuration(recordSeconds)})`}
+                      {`Xuất ${videoProgress?.progressPct ?? 0}%`}
                     </span>
                   </>
                 ) : (
                   <>
-                    <Video className="w-3 h-3" /> Quay Video
+                    <Video className="w-3 h-3" /> Xuất Video
                   </>
                 )}
               </button>
@@ -2140,14 +2098,6 @@ function GameAppInner() {
                 <span>Ctrl+K</span>
               </button>
               <button
-                onClick={() => handleCaptureScreenshot(false)}
-                className="p-1.5 rounded-md border border-[#8a7243]/80 bg-[#181410]/95 hover:bg-[#272018] text-sky-300 transition-colors"
-                title={webT.photoBtn}
-                aria-label={webT.photoBtn}
-              >
-                <Camera className="w-4 h-4" />
-              </button>
-              <button
                 onClick={() => setActivityFeedOpen((v) => !v)}
                 className={`p-1.5 rounded-md border transition-colors ${
                   activityFeedOpen
@@ -2181,8 +2131,18 @@ function GameAppInner() {
             {/* Compact Live Audio Director Readout */}
             <button
               onClick={() => {
-                engineRef.current?.unlockAudio();
-                if (engineRef.current) setAudioSettings(engineRef.current.getAudioSettings());
+                const eng = engineRef.current;
+                if (eng) {
+                  let ok = eng.unlockAudio();
+                  if (!ok && !muted) {
+                    ok = eng.forceResetAudio();
+                  }
+                  eng.playAudioCheckChime();
+                  setAudioSettings(eng.getAudioSettings());
+                  if (ok && !muted) {
+                    showToast('Âm Thanh 3D đã được kích hoạt!');
+                  }
+                }
                 setOpenModal('audio');
               }}
               className={`sro-panel rounded-md px-2.5 py-1 text-right border transition-colors ${
@@ -2904,6 +2864,26 @@ function GameAppInner() {
           if (engineRef.current) setAudioSettings(engineRef.current.getAudioSettings());
         }}
         onPreviewTest={(kind) => engineRef.current?.previewAudioTest(kind)}
+        onPreviewSpatialDirection={(dir) => engineRef.current?.previewSpatialDirection(dir)}
+        audioDebugEnabled={audioDebugEnabled}
+        onToggleAudioDebug={(enabled) => {
+          const next = engineRef.current?.setAudioDebugEnabled(enabled) ?? false;
+          setAudioDebugEnabled(next);
+        }}
+        getSpatialStats={() => engineRef.current?.getSpatialAudioStats() ?? null}
+        getAudioHealth={() => engineRef.current?.getAudioHealth() ?? null}
+        onResetAudio={() => {
+          const eng = engineRef.current;
+          if (!eng) return false;
+          if (muted) {
+            setMuted(false);
+            eng.audio.muted = false;
+            eng.voice.setMuted(false);
+          }
+          const ok = eng.forceResetAudio();
+          showToast(ok ? 'Đã khởi động lại bộ phát âm thanh 3D!' : 'Không thể khởi tạo WebAudio trên trình duyệt');
+          return ok;
+        }}
         onPreviewSkill={(sig) => engineRef.current?.previewSkillSignature(sig)}
         onLoadLibraryIndex={() =>
           engineRef.current ? engineRef.current.getAudioBankIndex() : Promise.resolve(null)
@@ -2912,6 +2892,118 @@ function GameAppInner() {
           engineRef.current ? engineRef.current.previewLibraryAsset(id) : Promise.resolve(false)
         }
       />
+
+      {audioDebugEnabled && audioDebugSnap && (
+        <div className="fixed top-20 left-3 z-40 w-[340px] max-w-[calc(100vw-24px)] rounded-xl border border-cyan-400/60 bg-[#081018]/92 p-3 text-[11px] text-slate-100 shadow-2xl backdrop-blur-md">
+          <div className="flex items-center justify-between border-b border-cyan-500/30 pb-1.5 mb-2">
+            <span className="font-bold text-cyan-300">AUDIO DEBUG 3D (F8)</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.clearAudioDiagnosticLogs()}
+                className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300"
+              >
+                Xóa Log
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  engineRef.current?.setAudioDebugEnabled(false);
+                  setAudioDebugEnabled(false);
+                }}
+                className="px-1.5 py-0.5 rounded bg-rose-900/70 hover:bg-rose-800 text-[10px] text-rose-200"
+              >
+                Tắt
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono text-[10px] mb-2 text-slate-300">
+            <div>
+              Context:{' '}
+              <span className={audioDebugSnap.contextState === 'running' ? 'text-emerald-300 font-bold' : 'text-rose-400 font-bold'}>
+                {audioDebugSnap.contextState}
+              </span>
+            </div>
+            <div>
+              Voices: <span className="text-amber-300 font-bold">{audioDebugSnap.activeVoices}/{audioDebugSnap.maxVoices}</span>
+            </div>
+            <div className="col-span-2 truncate">
+              Cam Pos: ({audioDebugSnap.cameraPos.x}, {audioDebugSnap.cameraPos.y}, {audioDebugSnap.cameraPos.z})
+            </div>
+            <div className="col-span-2 truncate">
+              List Pos: ({audioDebugSnap.listenerPos.x}, {audioDebugSnap.listenerPos.y}, {audioDebugSnap.listenerPos.z})
+            </div>
+            <div className="col-span-2 truncate">
+              Cam Fwd: ({audioDebugSnap.cameraFwd.x}, {audioDebugSnap.cameraFwd.y}, {audioDebugSnap.cameraFwd.z})
+            </div>
+            <div className="col-span-2 truncate">
+              List Fwd: ({audioDebugSnap.listenerFwd.x}, {audioDebugSnap.listenerFwd.y}, {audioDebugSnap.listenerFwd.z})
+            </div>
+          </div>
+
+          <div className="grid grid-cols-6 gap-1 mb-2">
+            {(
+              [
+                ['left', 'Trái'],
+                ['right', 'Phải'],
+                ['front', 'Trước'],
+                ['back', 'Sau'],
+                ['above', 'Trên'],
+                ['below', 'Dưới'],
+              ] as const
+            ).map(([d, lbl]) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => engineRef.current?.previewSpatialDirection(d)}
+                className="px-1 py-1 rounded border border-cyan-500/40 bg-cyan-950/50 hover:bg-cyan-900/70 text-[10px] font-semibold text-cyan-100"
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="text-[10px] font-semibold text-cyan-300 mb-1">
+            Nguồn 3D Đang Hoạt Động ({audioDebugSnap.activeSources.length})
+          </div>
+          <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-[10px] mb-2">
+            {audioDebugSnap.activeSources.length === 0 ? (
+              <div className="text-slate-400">Chưa có nguồn phát 3D đang chạy</div>
+            ) : (
+              audioDebugSnap.activeSources.slice(0, 8).map((s) => (
+                <div
+                  key={`${s.id}-${s.sourceId}`}
+                  className="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-slate-900/80 border border-slate-700/60"
+                >
+                  <span className="truncate text-slate-200 max-w-[115px]">{s.sourceId}</span>
+                  <span className="text-amber-300">{s.direction}</span>
+                  <span className="text-sky-300">{s.distance}m</span>
+                  <span className="text-emerald-300">p:{s.pan}</span>
+                  <span className={s.occlusion > 0.08 ? 'text-orange-400' : 'text-slate-400'}>
+                    {s.occlusion > 0.08 ? 'OCC' : s.state}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="text-[10px] font-semibold text-rose-300 mb-1">
+            Nhật Ký Lỗi Âm Thanh ({audioDebugSnap.errorLogs.length})
+          </div>
+          <div className="max-h-20 overflow-y-auto space-y-0.5 font-mono text-[9px] text-rose-200/90">
+            {audioDebugSnap.errorLogs.length === 0 ? (
+              <div className="text-emerald-300/80">Không ghi nhận lỗi phát âm</div>
+            ) : (
+              audioDebugSnap.errorLogs.slice(0, 6).map((err, i) => (
+                <div key={`${err.timestampMs}-${i}`} className="truncate">
+                  [{err.contextState}] {err.sourceId}: {err.reason}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       <DialogueDirectorModal
         open={openModal === 'dialogue'}
@@ -3173,7 +3265,6 @@ function GameAppInner() {
           saveState={rpgSave}
           career={career}
           hallOfFame={hallOfFame}
-          screenshots={screenshots}
           settings={webSettings}
           quality={quality}
           isFullscreen={isFullscreen}
@@ -3201,14 +3292,6 @@ function GameAppInner() {
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onRefreshBootstrap={() => void refreshPortalBootstrap()}
           onUserUpdated={(user) => setCurrentUser(user)}
-          onCaptureScreenshot={handleCaptureScreenshot}
-          onDeleteScreenshot={(id) => {
-            setScreenshots((prev) => {
-              const next = prev.filter((s) => s.id !== id);
-              saveScreenshots(next);
-              return next;
-            });
-          }}
           onRecordHallOfFame={() => {
             const entry: HallOfFameEntry = {
               id: `${Date.now()}`,

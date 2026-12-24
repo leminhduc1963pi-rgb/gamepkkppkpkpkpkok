@@ -209,7 +209,7 @@ export interface CombatCallbacks {
   onFighterBanter?: (fighter: FighterRuntime, trigger: 'engage' | 'cast' | 'hit' | 'kill' | 'berserk' | 'ultimate') => void;
   onSkillCastFeedback?: (caster: FighterRuntime, skill: SkillConfig) => void;
   onCameraEvent?: (caster: FighterRuntime, hint: CameraAnglePreset, duration: number, slowMo?: boolean) => void;
-  onSkillStageAudio?: (stage: SkillAudioStage, skill: SkillConfig, pos: THREE.Vector3) => void;
+  onSkillStageAudio?: (stage: SkillAudioStage, skill: SkillConfig, pos: THREE.Vector3, caster?: FighterRuntime) => void;
 }
 
 export class CombatSystem {
@@ -491,7 +491,7 @@ export class CombatSystem {
     f.combatMove = move;
     f.combatMoveAnim = animStyle;
     f.combatMoveTimer = 0;
-    f.combatMoveDuration = Math.max(0.24, move.duration / wp.attackSpeedMult);
+    f.combatMoveDuration = Math.max(0.11, move.duration / (wp.attackSpeedMult * 1.65));
     f.combatMoveHitFired = false;
     f.combatMoveMultiHitCount = 0;
     f.combatMoveComboStep = comboStep;
@@ -500,7 +500,7 @@ export class CombatSystem {
     f.ragdoll.wasLaunched = false;
     f.ragdoll.knockdownTimer = 0;
     f.ragdoll.getUpTimer = 0;
-    f.combatMoveCooldowns[moveId] = move.cooldown;
+    f.combatMoveCooldowns[moveId] = move.cooldown * 0.45;
     f.activeSkillName = `${move.nameVi} (${wp.labelVi})`;
     if (moveId === 'counter_attack') {
       f.dodgeCounterTimer = 0;
@@ -630,7 +630,9 @@ export class CombatSystem {
                   : comboStep >= 3
                     ? 'heavy_attack'
                     : 'light_attack';
-    this.callbacks.onWeaponAudio?.(f, wEvent, f.pos, {
+    f.rig.root.updateMatrixWorld(true);
+    const tipPos = f.rig.getWeaponTipWorld(this._hitZonePos);
+    this.callbacks.onWeaponAudio?.(f, wEvent, tipPos, {
       comboStep,
       swingSpeed: wp.attackSpeedMult,
     });
@@ -919,7 +921,7 @@ export class CombatSystem {
     if (caster.cooldowns[idx] > 0 || caster.mp < skill.mpCost) return false;
 
     caster.mp = Math.max(0, caster.mp - skill.mpCost);
-    caster.cooldowns[idx] = skill.cooldown * SkillRegistry.getLevelCooldownScale(skill.skillId);
+    caster.cooldowns[idx] = skill.cooldown * SkillRegistry.getLevelCooldownScale(skill.skillId) * 0.48;
     caster.pendingSkill = skill;
     caster.activeSkillName = skill.name;
     caster.castTimer = 0;
@@ -941,10 +943,13 @@ export class CombatSystem {
       );
     }
 
+    caster.rig.root.updateMatrixWorld(true);
+    const castWeaponPos = caster.rig.getWeaponTipWorld(this._hitZonePos);
+
     const anim = skill.animType || 'auto';
     if (skill.slot === 1) {
       caster.animState = Math.random() > 0.5 ? 'attack1' : 'attack2';
-      this.callbacks.onWeaponAudio?.(caster, 'light_attack', caster.pos, { comboStep: 1 });
+      this.callbacks.onWeaponAudio?.(caster, 'light_attack', castWeaponPos, { comboStep: 1 });
     } else if (anim === 'flyDive' || skill.effect === 'airborne') {
       caster.animState = 'fly';
       caster.movement.vy = Math.max(caster.movement.vy, 32.0);
@@ -967,16 +972,16 @@ export class CombatSystem {
       this.callbacks.onPlaySfx('slide', caster.pos);
     } else if (anim === 'kick') {
       caster.animState = 'kick';
-      this.callbacks.onWeaponAudio?.(caster, 'heavy_attack', caster.pos, { comboStep: 2 });
+      this.callbacks.onWeaponAudio?.(caster, 'heavy_attack', castWeaponPos, { comboStep: 2 });
     } else if (anim === 'flurry') {
       caster.animState = 'flurry';
-      this.callbacks.onWeaponAudio?.(caster, 'fast_swing', caster.pos, { comboStep: 3 });
+      this.callbacks.onWeaponAudio?.(caster, 'fast_swing', castWeaponPos, { comboStep: 3 });
     } else if (anim === 'transform' || skill.effect === 'transform') {
       caster.animState = 'transform';
       caster.movement.vy = Math.max(caster.movement.vy, 7.6);
       caster.movement.grounded = false;
       this.skillVfx?.spawnOrbitalArcs(caster.pos.x, caster.pos.y, caster.pos.z, skill.colorHex, 0x67e8f9, 2.8, 0.95, 7.2);
-      this.callbacks.onPlaySfx('charge', caster.pos);
+      this.callbacks.onPlaySfx('charge', castWeaponPos);
     } else if (anim === 'teleport' || skill.effect === 'teleport') {
       caster.animState = 'slide';
       caster.slideTimer = 0.36;
@@ -988,40 +993,40 @@ export class CombatSystem {
       caster.animState = 'cast';
       caster.movement.vy = Math.max(caster.movement.vy, 6.2);
       this.skillVfx?.spawnOrbitalArcs(caster.pos.x, caster.pos.y, caster.pos.z, skill.colorHex, 0xffffff, 2.5, 0.85, 6.5);
-      this.callbacks.onWeaponAudio?.(caster, 'weapon_charge', caster.pos);
+      this.callbacks.onWeaponAudio?.(caster, 'weapon_charge', castWeaponPos);
     } else if (anim === 'vortex') {
       caster.animState = 'skill';
       caster.movement.vy = Math.max(caster.movement.vy, 8.2);
       caster.movement.grounded = false;
       this.skillVfx?.spawnOrbitalArcs(caster.pos.x, caster.pos.y, caster.pos.z, skill.colorHex, 0x38bdf8, 3.2, 1.0, 8.5);
       this.vfx.spawnAfterimage(caster.pos.x, caster.pos.y, caster.pos.z, caster.yaw, skill.colorHex);
-      this.callbacks.onPlaySfx('storm', caster.pos);
+      this.callbacks.onPlaySfx('storm', castWeaponPos);
     } else if (anim === 'counter' || skill.category === 'defense') {
       caster.animState = 'block';
-      this.callbacks.onWeaponAudio?.(caster, 'shield_block', caster.pos);
+      this.callbacks.onWeaponAudio?.(caster, 'shield_block', castWeaponPos);
     } else if (anim === 'ranged' || skill.category === 'ranged') {
       caster.animState = 'ranged';
       this.vfx.spawnAfterimage(caster.pos.x, caster.pos.y, caster.pos.z, caster.yaw, skill.colorHex);
-      this.callbacks.onWeaponAudio?.(caster, 'weapon_release', caster.pos);
+      this.callbacks.onWeaponAudio?.(caster, 'weapon_release', castWeaponPos);
     } else if (skill.category === 'ultimate' || skill.category === 'summon' || skill.vfxType === 'meteor') {
       caster.animState = 'cast';
       caster.movement.vy = Math.max(caster.movement.vy, 8.8);
       caster.movement.grounded = false;
       this.skillVfx?.spawnOrbitalArcs(caster.pos.x, caster.pos.y, caster.pos.z, skill.colorHex, 0xfacc15, 3.4, 1.05, 8.2);
       this.vfx.spawnAfterimage(caster.pos.x, caster.pos.y, caster.pos.z, caster.yaw, skill.colorHex);
-      this.callbacks.onWeaponAudio?.(caster, 'weapon_charge', caster.pos);
+      this.callbacks.onWeaponAudio?.(caster, 'weapon_charge', castWeaponPos);
     } else if (anim === 'slash') {
       caster.animState = 'attack3';
       caster.movement.vy = Math.max(caster.movement.vy, 6.4);
       this.vfx.spawnAfterimage(caster.pos.x, caster.pos.y, caster.pos.z, caster.yaw, skill.colorHex);
-      this.callbacks.onWeaponAudio?.(caster, 'powerful_swing', caster.pos, { comboStep: 3 });
+      this.callbacks.onWeaponAudio?.(caster, 'powerful_swing', castWeaponPos, { comboStep: 3 });
     } else {
       caster.animState = skill.slot % 2 === 0 ? 'skill' : 'attack3';
       if (skill.slot > 1) {
         caster.movement.vy = Math.max(caster.movement.vy, 5.8);
         this.vfx.spawnAfterimage(caster.pos.x, caster.pos.y, caster.pos.z, caster.yaw, skill.colorHex);
       }
-      this.callbacks.onWeaponAudio?.(caster, 'light_attack', caster.pos, { comboStep: 2 });
+      this.callbacks.onWeaponAudio?.(caster, 'light_attack', castWeaponPos, { comboStep: 2 });
     }
     caster.animTimer = 0;
 
@@ -1030,7 +1035,8 @@ export class CombatSystem {
       this.callbacks.onSkillStageAudio?.(
         skill.category9 === 'ultimate' ? 'charging' : 'casting',
         skill,
-        caster.pos,
+        castWeaponPos,
+        caster,
       );
     }
 
@@ -1099,7 +1105,7 @@ export class CombatSystem {
       const heal = Math.round(caster.maxHp * (skill.slot === 50 || skill.category9 === 'defensive' ? 0.16 : 0.14));
       caster.hp = Math.min(caster.maxHp, caster.hp + heal);
       this.skillVfx?.triggerSkillImpactVFX(skill.definition, caster.pos, caster.pos, caster.yaw);
-      this.callbacks.onSkillStageAudio?.('impact', skill, caster.pos);
+      this.callbacks.onSkillStageAudio?.('impact', skill, caster.pos, caster);
       if (skill.slot === 50 || skill.category9 === 'summoning') {
         this.spawnSpiritBeast(caster, color || 0xfef08a);
       }
@@ -1119,7 +1125,7 @@ export class CombatSystem {
       caster.rig.setStealth(true);
       this.vfx.spawnAfterimage(caster.pos.x, caster.pos.y, caster.pos.z, caster.yaw, 0x94a3b8);
       this.skillVfx?.triggerSkillImpactVFX(skill.definition, caster.pos, caster.pos, caster.yaw);
-      this.callbacks.onSkillStageAudio?.('dissipation', skill, caster.pos);
+      this.callbacks.onSkillStageAudio?.('dissipation', skill, caster.pos, caster);
       return;
     }
 
@@ -1203,7 +1209,7 @@ export class CombatSystem {
       );
       this.vfx.spawnBeamStreak(startX, startY, startZ, this._impactVec.x, this._impactVec.y, this._impactVec.z, color, 1.35, 0.28);
       this.skillVfx?.triggerSkillImpactVFX(skill.definition, caster.pos, this._impactVec, caster.yaw);
-      this.callbacks.onSkillStageAudio?.('projectile', skill, caster.pos);
+      this.callbacks.onSkillStageAudio?.('projectile', skill, caster.pos, caster);
       return;
     }
 
@@ -1235,9 +1241,10 @@ export class CombatSystem {
       skill.category9 === 'ultimate' ? 'explosion' : 'impact',
       skill,
       this._impactVec,
+      caster,
     );
     if (skill.category9 === 'ultimate' || effectiveRadius >= 7.5) {
-      this.callbacks.onSkillStageAudio?.('shockwave', skill, this._impactVec);
+      this.callbacks.onSkillStageAudio?.('shockwave', skill, this._impactVec, caster);
     }
 
     if (skill.slot > 1) {
@@ -1810,6 +1817,12 @@ export class CombatSystem {
             progress >= hitPoints[f.combatMoveMultiHitCount]
           ) {
             const idx = f.combatMoveMultiHitCount++;
+            f.rig.root.updateMatrixWorld(true);
+            const tipPos = f.rig.getWeaponTipWorld(this._hitZonePos);
+            this.callbacks.onWeaponAudio?.(f, idx === 4 ? 'heavy_attack' : 'fast_swing', tipPos, {
+              comboStep: idx + 1,
+              swingSpeed: 1.45,
+            });
             this.executeCombatMoveImpact(
               f,
               f.combatMove,
@@ -1818,10 +1831,6 @@ export class CombatSystem {
               0.38,
               (idx % 2 === 0 ? 1 : -1) * 0.16,
             );
-            this.callbacks.onWeaponAudio?.(f, idx === 4 ? 'heavy_attack' : 'fast_swing', f.pos, {
-              comboStep: idx + 1,
-              swingSpeed: 1.45,
-            });
           }
         } else if (f.combatMove.id === 'dual_side_sweep') {
           const sweepPoints = [0.28, 0.72];
@@ -1830,6 +1839,12 @@ export class CombatSystem {
             progress >= sweepPoints[f.combatMoveMultiHitCount]
           ) {
             const idx = f.combatMoveMultiHitCount++;
+            f.rig.root.updateMatrixWorld(true);
+            const tipPos = f.rig.getWeaponTipWorld(this._hitZonePos);
+            this.callbacks.onWeaponAudio?.(f, 'heavy_attack', tipPos, {
+              comboStep: idx + 1,
+              swingSpeed: 1.25,
+            });
             this.executeCombatMoveImpact(
               f,
               f.combatMove,
@@ -1838,10 +1853,6 @@ export class CombatSystem {
               0.65,
               idx === 0 ? 1.35 : -1.35,
             );
-            this.callbacks.onWeaponAudio?.(f, 'heavy_attack', f.pos, {
-              comboStep: idx + 1,
-              swingSpeed: 1.25,
-            });
           }
         } else if (!f.combatMoveHitFired) {
           const hitTriggered =
@@ -2021,7 +2032,9 @@ export class CombatSystem {
           this.vfx.spawnDebrisDust(slamEv.x, slamEv.y, slamEv.z, 3.2, 8);
           this.vfx.spawnShockwave(slamEv.x, slamEv.y, slamEv.z, 0x94a3b8, 0.4, 3.8, 0.36);
         }
-        this.callbacks.onPlaySfx('pillar', f.pos);
+        const slamPos = new THREE.Vector3(slamEv.x, slamEv.y, slamEv.z);
+        this.callbacks.onPlaySfx('pillar', slamPos);
+        this.callbacks.onPlaySfx('explosion', slamPos);
         if (f.isPlayer) this.callbacks.onShake(0.26, 0.22);
       },
       isAcrobaticActive,
@@ -2219,8 +2232,8 @@ export class CombatSystem {
         b.knockSlideTimer = 0.42;
         a.hitStunTimer = 0.28;
         b.hitStunTimer = 0.28;
-        a.airCollisionCooldown = 0.65;
-        b.airCollisionCooldown = 0.65;
+        a.airCollisionCooldown = 0.38;
+        b.airCollisionCooldown = 0.38;
 
         const mx = (a.pos.x + b.pos.x) * 0.5;
         const my = (a.pos.y + b.pos.y) * 0.5 + 1.1;

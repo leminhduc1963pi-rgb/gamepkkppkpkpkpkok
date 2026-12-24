@@ -212,7 +212,7 @@ export function createRenderPipeline(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.BasicShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   mount.appendChild(renderer.domElement);
@@ -351,7 +351,7 @@ export function createRenderPipeline(
   const sunLight = new THREE.DirectionalLight(TOD_PRESETS.day.sunColor, TOD_PRESETS.day.sunIntensity);
   sunLight.position.set(...TOD_PRESETS.day.sunPos);
   sunLight.castShadow = !isSoftwareGl;
-  sunLight.shadow.mapSize.set(512, 512);
+  sunLight.shadow.mapSize.set(768, 768);
   const d = 40;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
@@ -359,8 +359,8 @@ export function createRenderPipeline(
   sunLight.shadow.camera.bottom = -d;
   sunLight.shadow.camera.near = 4;
   sunLight.shadow.camera.far = 320;
-  sunLight.shadow.bias = -0.0008;
-  sunLight.shadow.normalBias = 0.03;
+  sunLight.shadow.bias = -0.0018;
+  sunLight.shadow.normalBias = 0.055;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -776,9 +776,9 @@ export function createRenderPipeline(
       adaptiveBudget.renderScale = 1.0;
       if (!isSoftwareGl) {
         renderer.shadowMap.enabled = currentQuality !== 'low';
-        renderer.shadowMap.type = THREE.BasicShadowMap;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
         sunLight.castShadow = currentQuality !== 'low';
-        sunLight.shadow.mapSize.set(512, 512);
+        sunLight.shadow.mapSize.set(768, 768);
         if (sunLight.shadow.map) {
           sunLight.shadow.map.dispose();
           sunLight.shadow.map = null;
@@ -869,9 +869,9 @@ export function createRenderPipeline(
       syncBloomStrength();
     } else if (quality === 'medium') {
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.BasicShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.set(512, 512);
+      sunLight.shadow.mapSize.set(768, 768);
       bloomEnabled = false;
       applyPresetBudget('medium');
     } else {
@@ -884,8 +884,8 @@ export function createRenderPipeline(
 
     if (turbo200Enabled) {
       bloomEnabled = false;
-      renderer.shadowMap.type = THREE.BasicShadowMap;
-      sunLight.shadow.mapSize.set(512, 512);
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      sunLight.shadow.mapSize.set(768, 768);
       applyTurboGovernorTier(0);
     }
 

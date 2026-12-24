@@ -257,7 +257,7 @@ export class AIController {
     const combo = ((f.combatMoveComboStep || 1) % 3) + 1;
 
     // 0. Leaping Boss Head-Stomp ("Đạp Đầu Boss") when rushing a colossal Boss!
-    if (target.isBoss && dist < 24 && (f.combatMoveCooldowns['head_stomp'] || 0) <= 0 && Math.random() < 0.45) {
+    if (target.isBoss && dist < 24 && (f.combatMoveCooldowns['head_stomp'] || 0) <= 0 && Math.random() < 0.18) {
       return combat.startDynamicCombatMove(f, 'head_stomp', aimPos, combo);
     }
 
@@ -472,8 +472,8 @@ export class AIController {
       }
     }
     const nearFinishKill = Boolean(target && !target.isBoss && target.hp / Math.max(1, target.maxHp) < 0.28 && Math.hypot(target.pos.x - f.pos.x, target.pos.z - f.pos.z) < 15);
-    if ((roam.cooldown <= 0 || (targetDied && Math.random() < 0.42)) && !nearFinishKill && !f.pendingSkill && !f.combatMove) {
-      roam.cooldown = 15.0 + Math.random() * 9.0;
+    if ((roam.cooldown <= 0 || (targetDied && Math.random() < 0.06)) && !nearFinishKill && !f.pendingSkill && !f.combatMove) {
+      roam.cooldown = 45.0 + Math.random() * 20.0;
       // Pick another warzone (>180m away), prioritizing zones with living Bosses or Monsters
       let bestZone = (roam.zoneIdx + 1) % WARZONE_CENTERS.length;
       let bestZoneWeight = -Infinity;
@@ -500,7 +500,7 @@ export class AIController {
         }
       }
       roam.zoneIdx = bestZone;
-      roam.transitTimer = 5.4;
+      roam.transitTimer = 2.0;
       f.aiDecisionTimer = 0;
     }
 
@@ -554,7 +554,7 @@ export class AIController {
     f.aiDecisionTimer -= dt;
     const needTargetPick = !target || f.aiDecisionTimer <= 0;
     if (needTargetPick) {
-      f.aiDecisionTimer = 0.45 + Math.random() * 0.25;
+      f.aiDecisionTimer = 0.28 + Math.random() * 0.16;
       let bestScore = Infinity;
       let chosen: DamageableTarget | null = null;
       const role = f.tacticalRole || 'duelist';
@@ -677,8 +677,8 @@ export class AIController {
 
     // Reactive Agile Evasion against Boss AoE Telegraphs / Shockwaves / Heavy Incoming Blows
     const activeTelegraph = this.vfx?.getActiveTelegraphDanger(f.pos.x, f.pos.z, 2.0) || null;
-    const bossDangerClose = Boolean(nearbyBoss && nearbyBossDist < nearbyBoss.radius + 9.5 && (f.hitFlashTimer > 0.04 || Math.random() < 0.04));
-    if ((activeTelegraph || f.hitStunTimer > 0 || bossDangerClose) && !f.pendingSkill && !f.combatMove && f.aiState !== 'DODGE' && Math.random() < (activeTelegraph ? 0.55 : 0.22)) {
+    const bossDangerClose = Boolean(nearbyBoss && nearbyBossDist < nearbyBoss.radius + 9.5 && (f.hitFlashTimer > 0.04 || Math.random() < 0.01));
+    if ((activeTelegraph || f.hitStunTimer > 0 || bossDangerClose) && !f.pendingSkill && !f.combatMove && f.aiState !== 'DODGE' && Math.random() < (activeTelegraph ? 0.18 : 0.06)) {
       const threatTarget = target || nearbyBoss;
       const evadeAim = threatTarget ? this.getSmartTargetAimPos(f, threatTarget, distToTarget) : f.pos;
       const evadeOutX = activeTelegraph ? f.pos.x - activeTelegraph.cx : -Math.sin(f.yaw);
@@ -697,8 +697,8 @@ export class AIController {
         combat.startDynamicCombatMove(f, 'spin_attack', evadeAim, 1);
       } else {
         f.aiState = 'DODGE';
-        f.aiTimer = 0.34;
-        f.invulnTimer = 0.36;
+        f.aiTimer = 0.22;
+        f.invulnTimer = 0.26;
         combat.notifyDodgeWindow(f, 0.95);
         f.dodgeDir.set(evadeOutX / evadeLen, 0, evadeOutZ / evadeLen);
       }
@@ -715,7 +715,7 @@ export class AIController {
           battlefield.hitTrapOrStructureAt(f.pos, f.attackPower * 1.3, f.team);
         }
       }
-      if (f.castTimer >= f.pendingSkill.castTime + 0.24 && f.flyTimer <= 0 && !f.divePending) {
+      if (f.castTimer >= f.pendingSkill.castTime + 0.06 && f.flyTimer <= 0 && !f.divePending) {
         f.pendingSkill = null;
       }
       const strafeInput = this.buildCombatStrafeInput(f, target, distToTarget, elapsed, tactic, distToTarget > 3.5);
@@ -937,7 +937,7 @@ export class AIController {
         f.yaw = this._yawRef.yaw;
       }
 
-      if (chosenSkill.slot === 1 || Math.random() < 0.58) {
+      if (chosenSkill.slot === 1 || Math.random() < 0.82) {
         if (this.tryPickDynamicCombatMove(f, target, dist, combat)) {
           f.aiState = 'ATTACK';
           f.animTimer += dt;

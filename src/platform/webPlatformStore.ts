@@ -218,11 +218,11 @@ export const ONBOARDING_STEPS: Array<{ id: string; titleVi: string; titleEn: str
   },
   {
     id: 'portal',
-    titleVi: 'Chụp Ảnh & Sao Lưu Tiến Trình',
-    titleEn: 'Photo Mode & Save Backup',
-    descVi: 'Nhấn [F9] để chụp ảnh đẹp và mở Cổng Game để xuất file Save dự phòng.',
-    descEn: 'Press [F9] for instant screenshots and export JSON save backups in Hub.',
-    keyHint: 'F9 · F11 · P',
+    titleVi: 'Toàn Màn Hình & Sao Lưu Tiến Trình',
+    titleEn: 'Fullscreen & Save Backup',
+    descVi: 'Nhấn [F11] để bật toàn màn hình và mở Cổng Game để xuất file Save dự phòng.',
+    descEn: 'Press [F11] for fullscreen and export JSON save backups in Hub.',
+    keyHint: 'F11 · P',
   },
 ];
 
@@ -319,13 +319,13 @@ export const ACHIEVEMENTS_CATALOG: AchievementDef[] = [
   },
   {
     id: 'ach_photo_3',
-    titleVi: 'Nhiếp Ảnh Gia Chiến Trường',
-    titleEn: 'Combat Photographer',
-    descVi: 'Chụp 3 bức ảnh khoảnh khắc bằng Photo Mode [F9].',
-    descEn: 'Capture 3 battle moments using Photo Mode [F9].',
+    titleVi: 'Nhà Thám Hiểm Kỳ Cựu',
+    titleEn: 'Veteran Explorer',
+    descVi: 'Đăng nhập và trải nghiệm ít nhất 3 phiên chiến đấu.',
+    descEn: 'Play at least 3 combat sessions.',
     tier: 'Đồng',
-    rewardTitle: 'Ký Giả Điện Ảnh',
-    progress: (s) => ({ cur: Math.min(3, s.screenshotsTaken), target: 3 }),
+    rewardTitle: 'Lữ Khách Kỳ Cựu',
+    progress: (s) => ({ cur: Math.min(3, s.sessionsCount), target: 3 }),
   },
   {
     id: 'ach_video_1',
@@ -394,13 +394,13 @@ export const PATCH_NOTES: PatchNoteItem[] = [
       'Cổng Khởi Động Điện Ảnh (Title Screen), Trung Tâm Game Hub gọn gàng & Menu Hệ Thống [F1].',
       'Hỗ trợ cài đặt PWA (Progressive Web App), Offline banner, SEO Schema VideoGame & Fullscreen [F11].',
       'Hồ sơ chiến binh, 12 Thành Tựu, Bảng Danh Vọng, Sao lưu/Khôi phục file Save .json an toàn.',
-      'Chụp ảnh Photo Mode [F9] kèm Thư viện ảnh, Tùy chỉnh HUD (4 tông màu, tỷ lệ, độ mờ), Trợ năng & Tay cầm ảo cho di động.',
+      'Tùy chỉnh HUD (4 tông màu, tỷ lệ, độ mờ), Trợ năng & Tay cầm ảo cho di động.',
     ],
     highlightsEn: [
       'Cinematic Title Screen launch portal, streamlined Game Hub, and System Menu [F1].',
       'Full PWA installability, offline indicator, VideoGame JSON-LD SEO, and Fullscreen toggle [F11].',
       'Career profile, 12 unlockable achievements, Hall of Fame records, and checksum-verified JSON Save Export/Import.',
-      'Instant Photo Mode [F9] gallery, HUD Customizer (4 themes, scale/opacity), Accessibility toggles, and virtual touch controls.',
+      'HUD Customizer (4 themes, scale/opacity), Accessibility toggles, and virtual touch controls.',
     ],
   },
   {

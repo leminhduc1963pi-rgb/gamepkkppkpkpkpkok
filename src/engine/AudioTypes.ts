@@ -201,7 +201,32 @@ export type MovementAudioAction =
 
 export type SurfaceMaterial = 'grass' | 'stone' | 'water' | 'snow' | 'sand' | 'wood' | 'metal';
 
-export type ReverbEnvironment = 'outdoor' | 'forest' | 'mountain' | 'cave' | 'temple' | 'arena' | 'coliseum';
+export type ReverbEnvironment =
+  | 'outdoor'
+  | 'forest'
+  | 'mountain'
+  | 'cave'
+  | 'temple'
+  | 'arena'
+  | 'coliseum'
+  | 'fortress'
+  | 'structure'
+  | 'enclosed';
+
+export type SpatialSoundCategory =
+  | 'footstep'
+  | 'weapon'
+  | 'combat'
+  | 'projectile'
+  | 'boss'
+  | 'monster'
+  | 'explosion'
+  | 'skill'
+  | 'movement'
+  | 'dialogue'
+  | 'ambient';
+
+export type DistanceBand = 'near' | 'mid' | 'far' | 'very_far' | 'out_of_range';
 
 export type MusicMood =
   | 'exploration'
@@ -247,9 +272,59 @@ export type UiAudioKind =
 
 export type AudioLodLevel = 'near' | 'mid' | 'far';
 
+export interface AudioDiagnosticEntry {
+  timestampMs: number;
+  sourceId: string;
+  eventId: string;
+  bufferStatus: 'ready' | 'loading' | 'missing' | 'failed' | 'procedural' | 'n/a';
+  contextState: AudioContextState | 'uninitialized';
+  playbackState: 'blocked' | 'dropped' | 'culled' | 'error' | 'recovered';
+  reason: string;
+}
+
+export type AudioDirectionLabel = 'FRONT' | 'BACK' | 'LEFT' | 'RIGHT' | 'ABOVE' | 'BELOW' | 'CENTER';
+
+export interface SpatialDebugSourceSnapshot {
+  id: number;
+  sourceId: string;
+  eventId: string;
+  category: SpatialSoundCategory;
+  worldPos: { x: number; y: number; z: number };
+  distance: number;
+  state: 'playing' | 'releasing' | 'stopped';
+  gain: number;
+  pan: number;
+  direction: AudioDirectionLabel;
+  band: DistanceBand;
+  occlusion: number;
+}
+
+export interface AudioDebugSnapshot {
+  enabled: boolean;
+  contextState: AudioContextState | 'uninitialized';
+  muted: boolean;
+  unlocked: boolean;
+  cameraPos: { x: number; y: number; z: number };
+  cameraFwd: { x: number; y: number; z: number };
+  cameraUp: { x: number; y: number; z: number };
+  listenerPos: { x: number; y: number; z: number };
+  listenerFwd: { x: number; y: number; z: number };
+  listenerUp: { x: number; y: number; z: number };
+  listenerPositionDelta: number;
+  listenerForwardDot: number;
+  activeVoices: number;
+  maxVoices: number;
+  pooledPannersInUse: number;
+  pooledPannersTotal: number;
+  activeSources: SpatialDebugSourceSnapshot[];
+  errorLogs: AudioDiagnosticEntry[];
+  totalErrors: number;
+}
+
 export interface SpatialEmitOptions {
   worldPos?: THREE.Vector3 | { x: number; y: number; z: number };
   velocity?: { x: number; y: number; z: number };
+  category?: SpatialSoundCategory;
   priority?: number; // 1 (lowest ambient) .. 10 (boss roar / ultimate / player UI)
   maxDistance?: number;
   bypassCulling?: boolean;
@@ -257,6 +332,8 @@ export interface SpatialEmitOptions {
   pitchScale?: number;
   throttleKey?: string;
   throttleMs?: number;
+  sourceId?: string;
+  eventId?: string;
 }
 
 export interface AudioDirectorTelemetry {
@@ -274,6 +351,12 @@ export interface AudioDirectorTelemetry {
   occludedCount: number;
   duckLevel: number;
   sampleRate: number;
+  pooledPannersInUse?: number;
+  pooledPannersTotal?: number;
+  hrtfVoicesActive?: number;
+  positionalAnchorsActive?: number;
+  crowdAggregatedCount?: number;
+  diagnosticErrorCount?: number;
 }
 
 export const AUDIO_STATE_LABELS_VI: Record<AudioDirectorState, string> = {

@@ -118,7 +118,12 @@ export interface InvasionCallbacks {
   onMonsterKilled: (monster: InvasionMonster) => void;
   onPlaySfx: (kind: AudioKind | 'hit' | 'crit', worldPos?: THREE.Vector3) => void;
   onLandImpact: (x: number, y: number, z: number, isBoss: boolean) => void;
-  onBossAudio?: (stage: BossAudioStage, kind: InvasionMonsterKind, isBoss: boolean, worldPos: THREE.Vector3) => void;
+  onBossAudio?: (
+    stage: BossAudioStage,
+    kind: InvasionMonsterKind,
+    isBoss: boolean,
+    worldPos: THREE.Vector3 | { x: number; y: number; z: number },
+  ) => void;
 }
 
 export class MonsterInvasionManager {
@@ -231,9 +236,10 @@ export class MonsterInvasionManager {
     return { x: (Math.random() - 0.5) * 28, z: 110 + (Math.random() - 0.5) * 28 };
   }
 
-  public spawnWave() {
+  public spawnWave(): THREE.Vector3 | undefined {
     this.wave += 1;
     const scaleMult = 1 + (this.wave - 1) * 0.16;
+    const startLen = this.monsters.length;
 
     const nonBoss = MONSTER_SPECS.filter((m) => !m.isBoss);
     const count = Math.min(15, 10 + Math.floor(this.wave * 0.9));
@@ -251,6 +257,11 @@ export class MonsterInvasionManager {
       const bossZone = this.wave === 1 ? 1 : (this.wave % 4);
       this.spawnSkyDropMonster(bossSpec, scaleMult, 0.9, bossZone === 0, bossZone);
     }
+
+    for (let i = this.monsters.length - 1; i >= startLen; i--) {
+      if (this.monsters[i].isBoss) return this.monsters[i].pos.clone();
+    }
+    return this.monsters.length > startLen ? this.monsters[startLen].pos.clone() : undefined;
   }
 
   private spawnSkyDropMonster(
@@ -370,14 +381,24 @@ export class MonsterInvasionManager {
       eyeR.position.x = 0.14;
       bodyGroup.add(torso, core, head, snout, hornL, hornR, eyeL, eyeR);
 
-      // Swept Sculpted Wing Pinions + Membrane Wedges
-      const wingShape = new THREE.Shape();
-      wingShape.moveTo(0, 0);
-      wingShape.quadraticCurveTo(0.85, 0.55, 1.45, 0.42);
-      wingShape.lineTo(1.3, -0.32);
-      wingShape.quadraticCurveTo(0.7, -0.15, 0, -0.35);
-      wingShape.closePath();
-      const wingGeo = this.trackGeo(new THREE.ShapeGeometry(wingShape, 6));
+      // Swept Sculpted Wing Pinions + Membrane Wedges (true mirrored shapes, zero negative scale)
+      const makeMonsterWingGeo = (side: -1 | 1) => {
+        const ws = new THREE.Shape();
+        ws.moveTo(0, 0);
+        if (side === 1) {
+          ws.quadraticCurveTo(0.85, 0.55, 1.45, 0.42);
+          ws.lineTo(1.3, -0.32);
+          ws.quadraticCurveTo(0.7, -0.15, 0, -0.35);
+        } else {
+          ws.quadraticCurveTo(-0.7, -0.15, -1.3, -0.32);
+          ws.lineTo(-1.45, 0.42);
+          ws.quadraticCurveTo(-0.85, 0.55, 0, -0.35);
+        }
+        ws.closePath();
+        return this.trackGeo(new THREE.ShapeGeometry(ws, 6));
+      };
+      const wingGeoL = makeMonsterWingGeo(-1);
+      const wingGeoR = makeMonsterWingGeo(1);
       const wingMat = this.trackMat(
         new THREE.MeshStandardMaterial({
           color: spec.accentHex,
@@ -389,13 +410,12 @@ export class MonsterInvasionManager {
       );
       const wL = new THREE.Group();
       wL.position.set(-0.4, 1.85, -0.35);
-      const wLm = new THREE.Mesh(wingGeo, wingMat);
-      wLm.scale.x = -1;
+      const wLm = new THREE.Mesh(wingGeoL, wingMat);
       wLm.rotation.y = 0.35;
       wL.add(wLm);
       const wR = new THREE.Group();
       wR.position.set(0.4, 1.85, -0.35);
-      const wRm = new THREE.Mesh(wingGeo, wingMat);
+      const wRm = new THREE.Mesh(wingGeoR, wingMat);
       wRm.rotation.y = -0.35;
       wR.add(wRm);
       bodyGroup.add(wL, wR);
@@ -627,9 +647,9 @@ export class MonsterInvasionManager {
     if (alive === 0) {
       this.nextWaveTimer -= dt;
       if (this.nextWaveTimer <= 0) {
-        this.spawnWave();
+        const wavePos = this.spawnWave();
         this.nextWaveTimer = 5.0;
-        cb.onPlaySfx('roar');
+        cb.onPlaySfx('roar', wavePos);
       }
     }
 
@@ -739,6 +759,9 @@ export class MonsterInvasionManager {
           m.velY = 0;
           if (impactVy < -3.5) {
             this.vfx.spawnDebrisDust(m.pos.x, groundY, m.pos.z, m.isBoss ? 3.5 : 2.0, m.isBoss ? 8 : 5);
+            if (m.isBoss && impactVy < -6.0) {
+              cb.onBossAudio?.('movement', m.kind, true, m.pos);
+            }
           }
         }
       } else {
@@ -796,7 +819,11 @@ export class MonsterInvasionManager {
             m.vel.x += (dx / len) * 34;
             m.vel.z += (dz / len) * 34;
             this.vfx.spawnShockwave(m.pos.x, m.pos.y + 0.8, m.pos.z, 0xe11d48, 1.0, 12, 0.45);
-            cb.onBossAudio?.('charge', m.kind, m.isBoss, m.pos);
+            cb.onBossAudio?.('charge', m.kind, m.isBoss, {
+              x: m.pos.x,
+              y: m.pos.y + (m.isBoss ? 4.8 : 1.4),
+              z: m.pos.z,
+            });
           }
         } else if (m.state === 'hunt') {
           if (bestDist > turnGuard) {
@@ -851,12 +878,20 @@ export class MonsterInvasionManager {
             } else {
               this.vfx.spawnTelegraph(m.pos.x, m.pos.y, m.pos.z, 4.2, 0.55, 0xef4444);
             }
-            cb.onBossAudio?.('charge', m.kind, m.isBoss, m.pos);
+            cb.onBossAudio?.('charge', m.kind, m.isBoss, {
+              x: m.pos.x,
+              y: m.pos.y + (m.isBoss ? 5.2 : 1.5),
+              z: m.pos.z,
+            });
           } else if (bestDist <= m.attackRange + nearest.radius * 0.5) {
             if (m.attackCooldown <= 0) {
               m.state = 'windup';
               m.stateTimer = m.isBoss ? 0.34 : 0.38;
-              cb.onBossAudio?.('attack', m.kind, m.isBoss, m.pos);
+              cb.onBossAudio?.('attack', m.kind, m.isBoss, {
+                x: m.pos.x,
+                y: m.pos.y + (m.isBoss ? 4.2 : 1.3),
+                z: m.pos.z,
+              });
             } else if (m.isBoss || m.moveSpeed >= 9.5) {
               // Active circling / jumping during cooldown so monsters & bosses never freeze!
               const len = Math.max(0.01, bestDist);
@@ -984,7 +1019,11 @@ export class MonsterInvasionManager {
               cb.onPlaySfx(m.kind === 'ice_monster' ? 'frost' : 'flame', m.pos);
             }
 
-            cb.onBossAudio?.(m.isBoss ? 'ultimate' : 'special', m.kind, m.isBoss, m.pos);
+            cb.onBossAudio?.(m.isBoss ? 'ultimate' : 'special', m.kind, m.isBoss, {
+              x: centerX,
+              y: m.pos.y + (m.isBoss ? 4.6 : 1.6),
+              z: centerZ,
+            });
             for (let t = 0; t < targets.length; t++) {
               const tg = targets[t];
               if (tg.dead || tg.team === 'monster') continue;

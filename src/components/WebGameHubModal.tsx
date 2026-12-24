@@ -3,7 +3,6 @@ import {
   Activity,
   Award,
   Bug,
-  Camera,
   CheckCircle2,
   ClipboardCopy,
   Crown,
@@ -16,7 +15,6 @@ import {
   Gift,
   Globe,
   HelpCircle,
-  Image as ImageIcon,
   Keyboard,
   LifeBuoy,
   Map as MapIcon,
@@ -65,7 +63,6 @@ import {
   estimateStorageUsage,
   evaluateGoLiveReadiness,
   exportSaveAsJsonFile,
-  GameScreenshotItem,
   getJsHeapMetrics,
   GoLiveCheckItem,
   HallOfFameEntry,
@@ -95,7 +92,6 @@ export type HubTabId =
   | 'overview'
   | 'achievements'
   | 'leaderboard'
-  | 'gallery'
   | 'customize'
   | 'controls'
   | 'news'
@@ -110,7 +106,6 @@ interface WebGameHubModalProps {
   saveState: PlayerRpgSaveState;
   career: CareerStatsState;
   hallOfFame: HallOfFameEntry[];
-  screenshots: GameScreenshotItem[];
   settings: WebPlatformSettings;
   quality: GraphicsQuality;
   isFullscreen: boolean;
@@ -125,8 +120,6 @@ interface WebGameHubModalProps {
   onOpenCommandPalette: () => void;
   onRefreshBootstrap: () => void;
   onUserUpdated: (user: SelfPortalUser) => void;
-  onCaptureScreenshot: (hideHud: boolean) => void;
-  onDeleteScreenshot: (id: string) => void;
   onRecordHallOfFame: () => void;
   onImportSaveSuccess: (newSave: PlayerRpgSaveState) => void;
   onToggleFullscreen: () => void;
@@ -168,7 +161,7 @@ const KEYBIND_GROUPS: Array<{ title: string; items: Array<[string, string]> }> =
       ['C / M / N / [ / ]', 'Điểm Nóng / 10 Luồng / 10 Góc / Đổi Tướng'],
       ['K / L / H', 'Kho Kỹ Năng / Thần Hành 200+ / Ẩn HUD'],
       ['F1 / P', 'Mở Cổng Game & Bảng Phím Tắt'],
-      ['F9 / F11', 'Chụp Ảnh Màn Hình / Toàn Màn Hình'],
+      ['F11', 'Toàn Màn Hình'],
     ],
   },
 ];
@@ -181,7 +174,6 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
   saveState,
   career,
   hallOfFame,
-  screenshots,
   settings,
   quality,
   isFullscreen,
@@ -196,8 +188,6 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
   onOpenCommandPalette,
   onRefreshBootstrap,
   onUserUpdated,
-  onCaptureScreenshot,
-  onDeleteScreenshot,
   onRecordHallOfFame,
   onImportSaveSuccess,
   onToggleFullscreen,
@@ -209,7 +199,6 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
   fpsHistoryMs = [],
 }) => {
   const [tab, setTab] = useState<HubTabId>(initialTab);
-  const [previewShot, setPreviewShot] = useState<GameScreenshotItem | null>(null);
   const [caps, setCaps] = useState<BrowserCapabilitiesReport | null>(null);
   const [storageInfo, setStorageInfo] = useState<{
     localStorageKb: number;
@@ -320,7 +309,6 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
     { id: 'overview', label: t.tabOverview, icon: <User className="w-3.5 h-3.5" /> },
     { id: 'achievements', label: `${t.tabAchievements} (${career.unlockedAchievementIds.length}/12)`, icon: <Award className="w-3.5 h-3.5" /> },
     { id: 'leaderboard', label: t.tabLeaderboard, icon: <Trophy className="w-3.5 h-3.5" /> },
-    { id: 'gallery', label: `${t.tabGallery} (${screenshots.length})`, icon: <ImageIcon className="w-3.5 h-3.5" /> },
     { id: 'customize', label: t.tabCustomize, icon: <Sliders className="w-3.5 h-3.5" /> },
     { id: 'controls', label: t.tabControls, icon: <Keyboard className="w-3.5 h-3.5" /> },
     {
@@ -489,14 +477,6 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
             >
               <Maximize2 className="w-3.5 h-3.5 text-[#f3d58a]" />
               <span className="hidden sm:inline">{isFullscreen ? t.fullscreenExit : t.fullscreenEnter}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onCaptureScreenshot(false)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-sky-400/60 bg-[#102030] hover:bg-[#163048] text-xs font-semibold text-sky-200 whitespace-nowrap"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t.photoBtn}</span>
             </button>
             <button
               type="button"
@@ -915,98 +895,6 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
               </div>
             )}
 
-            {/* TAB 4: PHOTO MODE & SCREENSHOT GALLERY */}
-            {tab === 'gallery' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-[#f3d58a]">Photo Mode & Thư Viện Ảnh Chiến Trường</h3>
-                    <p className="text-xs text-[#cbb88f] mt-0.5">
-                      Nhấn [F9] bất kỳ lúc nào để chụp ảnh 3D tức thì và tải về định dạng PNG/JPEG sắc nét.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onCaptureScreenshot(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#c8a55b] hover:bg-[#dfba6b] text-[#140f09] text-xs font-bold"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>Chụp Cảnh 3D Sạch (Không HUD)</span>
-                    </button>
-                  </div>
-                </div>
-
-                {screenshots.length === 0 ? (
-                  <div className="rounded-xl border border-[#8a7243]/35 bg-[#14100c] p-8 text-center text-xs text-[#9f8f70]">
-                    Thư viện chưa có ảnh chụp nào. Hãy bấm nút chụp phía trên hoặc nhấn phím [F9] trong trận đấu.
-                  </div>
-                ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {screenshots.map((shot) => (
-                      <div key={shot.id} className="rounded-xl border border-[#8a7243]/45 bg-[#14100c] overflow-hidden flex flex-col">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewShot(shot)}
-                          className="aspect-video w-full bg-black overflow-hidden"
-                        >
-                          <img
-                            src={shot.dataUrl}
-                            alt={`${shot.heroName} — ${shot.mapName}`}
-                            className="w-full h-full object-cover hover:scale-[1.02] transition-transform"
-                          />
-                        </button>
-                        <div className="p-2.5 flex items-center justify-between gap-2 text-xs">
-                          <div className="min-w-0">
-                            <div className="font-bold text-[#f3d58a] truncate">{shot.heroName}</div>
-                            <div className="text-[11px] text-[#9f8f70] truncate">
-                              {shot.mapName} · {new Date(shot.createdAt).toLocaleTimeString('vi-VN')}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <a
-                              href={shot.dataUrl}
-                              download={`omega-realm-${shot.id}.png`}
-                              className="p-1.5 rounded bg-[#221b13] hover:bg-[#33281d] text-[#f3d58a]"
-                              title="Tải ảnh"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteScreenshot(shot.id)}
-                              className="p-1.5 rounded bg-[#2a1414] hover:bg-[#3f1c1c] text-rose-300"
-                              title="Xóa ảnh"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {previewShot && (
-                  <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/90 p-4">
-                    <div className="max-w-5xl w-full space-y-3">
-                      <div className="flex items-center justify-between text-xs text-[#efe6cf]">
-                        <span>{previewShot.heroName} · {previewShot.mapName}</span>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewShot(null)}
-                          className="px-3 py-1 rounded bg-white/10 hover:bg-white/20"
-                        >
-                          Đóng Ảnh
-                        </button>
-                      </div>
-                      <img src={previewShot.dataUrl} alt="Preview" className="w-full max-h-[80vh] object-contain rounded-lg border border-white/15" />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* TAB 5: HUD CUSTOMIZER, ACCESSIBILITY & LANGUAGE */}
             {tab === 'customize' && (
               <div className="space-y-5">
@@ -1417,7 +1305,7 @@ export const WebGameHubModal: React.FC<WebGameHubModalProps> = ({
                   {caps && (
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                       <CapRow label="WebGL2 3D" ok={caps.webgl2} detail={caps.webglRenderer} />
-                      <CapRow label="WebCodecs Video (H.264/VP9)" ok={caps.webCodecs} detail={caps.h264HardwareHint ? 'Sẵn sàng VideoFrame Zero-Copy' : 'Dùng MediaRecorder'} />
+                      <CapRow label="WebCodecs Video (H.264/VP9)" ok={caps.webCodecs} detail={caps.h264HardwareHint ? 'Sẵn sàng VideoFrame Zero-Copy' : 'Cần trình duyệt hỗ trợ WebCodecs'} />
                       <CapRow label="WebAudio API 3D" ok={caps.webAudio} detail="HRTF Spatial Audio" />
                       <CapRow label="IndexedDB + Save Local" ok={caps.indexedDb} detail="Tự động lưu có Checksum" />
                       <CapRow label="Fullscreen & Gamepad" ok={caps.fullscreenApi && caps.gamepadApi} detail={`${caps.hardwareThreads} luồng CPU · ${caps.viewport}`} />

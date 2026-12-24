@@ -1949,18 +1949,31 @@ export class VfxSystem {
   }
 
   public pushTrailSample(base: THREE.Vector3, tip: THREE.Vector3, active: boolean, colorHex: number) {
+    const wasActive = this.trailActive;
     this.trailActive = active;
     if (active) {
       (this.trailMesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
     }
-    for (let i = TRAIL_SAMPLES - 1; i > 0; i--) {
-      this.trailHistory[i].base.copy(this.trailHistory[i - 1].base);
-      this.trailHistory[i].tip.copy(this.trailHistory[i - 1].tip);
-      this.trailHistory[i].alpha = this.trailHistory[i - 1].alpha * 0.84;
+    const jumped =
+      !wasActive ||
+      this.trailHistory[0].base.distanceToSquared(base) > 36 ||
+      this.trailHistory[0].tip.distanceToSquared(tip) > 49;
+    if (jumped) {
+      for (let i = 0; i < TRAIL_SAMPLES; i++) {
+        this.trailHistory[i].base.copy(base);
+        this.trailHistory[i].tip.copy(tip);
+        this.trailHistory[i].alpha = active && i === 0 ? 1 : 0;
+      }
+    } else {
+      for (let i = TRAIL_SAMPLES - 1; i > 0; i--) {
+        this.trailHistory[i].base.copy(this.trailHistory[i - 1].base);
+        this.trailHistory[i].tip.copy(this.trailHistory[i - 1].tip);
+        this.trailHistory[i].alpha = this.trailHistory[i - 1].alpha * 0.84;
+      }
+      this.trailHistory[0].base.copy(base);
+      this.trailHistory[0].tip.copy(tip);
+      this.trailHistory[0].alpha = active ? 1 : 0;
     }
-    this.trailHistory[0].base.copy(base);
-    this.trailHistory[0].tip.copy(tip);
-    this.trailHistory[0].alpha = active ? 1 : 0;
 
     let anyVisible = false;
     for (let i = 0; i < TRAIL_SAMPLES; i++) {

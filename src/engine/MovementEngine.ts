@@ -99,6 +99,8 @@ export interface FighterMovementState {
   activeAnimOverrideTimer: number;
   afterimageAccum: number;
   flightTrailAccum: number;
+  flightAudioAccum: number;
+  speedAudioAccum: number;
 }
 
 export type SupermanSkillId =
@@ -123,16 +125,16 @@ export interface SupermanSkillSpec {
 }
 
 export const SUPERMAN_10_SKILLS: SupermanSkillSpec[] = [
-  { id: 'SUPER_DASH', nameVi: 'Siêu Bứt Tốc', hotkey: '=', category: 'super_speed', cooldownSec: 0.8, descriptionVi: 'Bứt tốc siêu thanh mặt đất & không trung' },
-  { id: 'SKY_ROCKET', nameVi: 'Tiễn Không Vọt Trời', hotkey: 'Space', category: 'super_jump', cooldownSec: 0.7, descriptionVi: 'Phóng vọt thẳng lên tầng mây với sóng xung kích' },
-  { id: 'HYPER_FLIGHT', nameVi: 'Siêu Phi Hành', hotkey: 'X', category: 'free_flight', cooldownSec: 0.3, descriptionVi: 'Bay tự do tốc độ cao định hướng chuẩn xác' },
-  { id: 'FLASH_BLINK', nameVi: 'Thuấn Di Tia Chớp', hotkey: 'P', category: 'teleport_dash', cooldownSec: 0.9, descriptionVi: 'Dịch chuyển lướt chớp 32m không xuyên tường' },
-  { id: 'METEOR_DIVE', nameVi: 'Thiên Thạch Giáng', hotkey: 'O', category: 'meteor_drop', cooldownSec: 1.4, descriptionVi: 'Bổ nhào từ trên cao nổ địa chấn diện rộng' },
-  { id: 'PHANTOM_LEAP', nameVi: 'Ảo Ảnh Đằng Không', hotkey: ',', category: 'parkour_master', cooldownSec: 0.7, descriptionVi: 'Bật nhảy vượt địa hình + vọt không trung' },
-  { id: 'SONIC_EVADE', nameVi: 'Siêu Âm Né Đòn', hotkey: 'Shift', category: 'lightning_dash', cooldownSec: 0.7, descriptionVi: 'Lướt sấm sét né đòn kèm tàn ảnh tốc độ' },
-  { id: 'TURBO_SLIDE', nameVi: 'Siêu Trượt Phản Lực', hotkey: 'Z', category: 'hyper_slide', cooldownSec: 0.6, descriptionVi: 'Trượt tốc độ cao xuyên địa hình dốc' },
-  { id: 'AERIAL_CONTROL', nameVi: 'Khống Chế Không Trung', hotkey: '.', category: 'hover_control', cooldownSec: 0.6, descriptionVi: 'Lơ lửng ổn định, đảo góc 3D & không chiến' },
-  { id: 'GODSPEED_CHARGE', nameVi: 'Thần Tốc Bộc Phát', hotkey: '0', category: 'god_movement', cooldownSec: 2.5, descriptionVi: 'Kích hoạt cực hạn thần tốc + hào quang vàng' },
+  { id: 'SUPER_DASH', nameVi: 'Siêu Bứt Tốc', hotkey: '=', category: 'super_speed', cooldownSec: 0.4, descriptionVi: 'Bứt tốc siêu thanh mặt đất & không trung' },
+  { id: 'SKY_ROCKET', nameVi: 'Tiễn Không Vọt Trời', hotkey: 'Space', category: 'super_jump', cooldownSec: 0.35, descriptionVi: 'Phóng vọt thẳng lên tầng mây với sóng xung kích' },
+  { id: 'HYPER_FLIGHT', nameVi: 'Siêu Phi Hành', hotkey: 'X', category: 'free_flight', cooldownSec: 0.2, descriptionVi: 'Bay tự do tốc độ cao định hướng chuẩn xác' },
+  { id: 'FLASH_BLINK', nameVi: 'Thuấn Di Tia Chớp', hotkey: 'P', category: 'teleport_dash', cooldownSec: 0.45, descriptionVi: 'Dịch chuyển lướt chớp 32m không xuyên tường' },
+  { id: 'METEOR_DIVE', nameVi: 'Thiên Thạch Giáng', hotkey: 'O', category: 'meteor_drop', cooldownSec: 0.7, descriptionVi: 'Bổ nhào từ trên cao nổ địa chấn diện rộng' },
+  { id: 'PHANTOM_LEAP', nameVi: 'Ảo Ảnh Đằng Không', hotkey: ',', category: 'parkour_master', cooldownSec: 0.35, descriptionVi: 'Bật nhảy vượt địa hình + vọt không trung' },
+  { id: 'SONIC_EVADE', nameVi: 'Siêu Âm Né Đòn', hotkey: 'Shift', category: 'lightning_dash', cooldownSec: 0.35, descriptionVi: 'Lướt sấm sét né đòn kèm tàn ảnh tốc độ' },
+  { id: 'TURBO_SLIDE', nameVi: 'Siêu Trượt Phản Lực', hotkey: 'Z', category: 'hyper_slide', cooldownSec: 0.3, descriptionVi: 'Trượt tốc độ cao xuyên địa hình dốc' },
+  { id: 'AERIAL_CONTROL', nameVi: 'Khống Chế Không Trung', hotkey: '.', category: 'hover_control', cooldownSec: 0.3, descriptionVi: 'Lơ lửng ổn định, đảo góc 3D & không chiến' },
+  { id: 'GODSPEED_CHARGE', nameVi: 'Thần Tốc Bộc Phát', hotkey: '0', category: 'god_movement', cooldownSec: 1.25, descriptionVi: 'Kích hoạt cực hạn thần tốc + hào quang vàng' },
 ];
 
 export interface MovementTargetHint {
@@ -248,6 +250,8 @@ export class MovementEngine {
       activeAnimOverrideTimer: 0,
       afterimageAccum: 0,
       flightTrailAccum: 0,
+      flightAudioAccum: 0,
+      speedAudioAccum: 0,
     };
   }
 
@@ -329,7 +333,7 @@ export class MovementEngine {
     const cdIdx = skill.categoryIndex;
     if (!ignoreCooldown && state.cooldowns[cdIdx] > 0) return null;
 
-    const cdMult = state.godModeTimer > 0 ? 0.5 : 1.0;
+    const cdMult = state.godModeTimer > 0 ? 0.35 : 0.65;
     state.cooldowns[cdIdx] = skill.cooldown * cdMult;
     state.activeSkillId = skill.id;
     state.activeSkillName = skill.name;
@@ -812,9 +816,23 @@ export class MovementEngine {
       state.vz += dirZ * 28.6;
       state.activeAnimOverride = 'fly';
       state.activeAnimOverrideTimer = 0.45;
+      state.flightAudioAccum = 0.42;
       this.vfx.spawnShockwave(pos.x, pos.y + 0.2, pos.z, state.profile.accentColorHex, 0.3, 4.2, 0.34);
+      if (this.hooks.onPlayMovementAction) {
+        this.hooks.onPlayMovementAction('free_flight', pos);
+      } else {
+        this.hooks.onPlaySfx?.('flight', pos);
+      }
     } else if (state.vy < 4.5) {
       state.vy = 6.5;
+      if (state.flightAudioAccum <= 0) {
+        state.flightAudioAccum = 0.46;
+        if (this.hooks.onPlayMovementAction) {
+          this.hooks.onPlayMovementAction('high_speed_flight', pos);
+        } else {
+          this.hooks.onPlaySfx?.('flight', pos);
+        }
+      }
     }
   }
 
@@ -1418,29 +1436,32 @@ export class MovementEngine {
       if (state.wasAirborne) {
         if (state.meteorPhase !== 'none') {
           state.meteorPhase = 'none';
+          const impactPos = new THREE.Vector3(pos.x, surfaceY, pos.z);
           if (!quietMode) {
             this.vfx.spawnShockwave(pos.x, surfaceY + 0.05, pos.z, state.meteorColor, 0.5, state.meteorImpactRadius, 0.52);
             this.vfx.spawnGroundCrack(pos.x, surfaceY + 0.03, pos.z, state.meteorImpactRadius * 0.8, true);
             this.vfx.spawnDebrisDust(pos.x, surfaceY, pos.z, state.meteorImpactRadius * 0.65, 16);
             this.vfx.spawnChiExplosion(pos.x, surfaceY + 0.5, pos.z, state.meteorColor, state.meteorImpactRadius);
             if (this.hooks.onPlayMovementAction) {
-              this.hooks.onPlayMovementAction('meteor_landing', pos);
+              this.hooks.onPlayMovementAction('meteor_landing', impactPos);
             } else {
-              this.hooks.onPlaySfx?.('meteor', pos);
+              this.hooks.onPlaySfx?.('meteor', impactPos);
             }
             this.hooks.onCameraShake?.(0.18, 0.22);
           }
-          this.hooks.onAoeImpact?.(pos, state.meteorImpactRadius, state.meteorDamageMult, state.meteorColor);
+          this.hooks.onAoeImpact?.(impactPos, state.meteorImpactRadius, state.meteorDamageMult, state.meteorColor);
           state.landingTimer = 0.26;
-        } else if (state.vy < -14) {
+        } else if (state.vy < -10.5) {
+          const impactPos = new THREE.Vector3(pos.x, surfaceY, pos.z);
           if (!quietMode) {
             this.vfx.spawnShockwave(pos.x, surfaceY + 0.05, pos.z, prof.accentColorHex, 0.3, 3.8, 0.32);
             this.vfx.spawnDebrisDust(pos.x, surfaceY, pos.z, 2.8, 8);
             if (this.hooks.onPlayMovementAction) {
-              this.hooks.onPlayMovementAction('heavy_landing', pos);
+              this.hooks.onPlayMovementAction('heavy_landing', impactPos);
             } else {
-              this.hooks.onPlaySfx?.('land', pos);
+              this.hooks.onPlaySfx?.('land', impactPos);
             }
+            this.hooks.onCameraShake?.(0.12, 0.16);
           }
           state.landingTimer = 0.2;
         } else if (state.vy < -6 && !quietMode) {
@@ -1524,6 +1545,72 @@ export class MovementEngine {
           if (state.isFlying || state.spiralTimer > 0) {
             this.vfx.spawnBurst(pos.x, pos.y + 0.65, pos.z, state.activeSkillColor, 2, 2.8, 0.45);
           }
+        }
+      }
+
+      // Continuous dt-synced audio pulses for flight, soaring, spiral, meteor dive, dash, sprint, slide & grapple
+      state.flightAudioAccum = Math.max(0, state.flightAudioAccum - dt);
+      state.speedAudioAccum = Math.max(0, state.speedAudioAccum - dt);
+      const emitMove = (act: MovementAudioAction, legacy: MovementAudioKind) => {
+        if (this.hooks.onPlayMovementAction) {
+          this.hooks.onPlayMovementAction(act, pos);
+        } else {
+          this.hooks.onPlaySfx?.(legacy, pos);
+        }
+      };
+
+      if (state.meteorPhase === 'dive') {
+        if (state.flightAudioAccum <= 0) {
+          state.flightAudioAccum = 0.36;
+          emitMove('meteor_descent', 'meteor');
+        }
+      } else if (state.spiralTimer > 0) {
+        if (state.flightAudioAccum <= 0) {
+          state.flightAudioAccum = 0.42;
+          emitMove('spiral_flight', 'spin');
+        }
+      } else if (state.aerialSpinTimer > 0) {
+        if (state.flightAudioAccum <= 0) {
+          state.flightAudioAccum = 0.38;
+          emitMove('aerial_spin', 'spin');
+        }
+      } else if (state.isFlying) {
+        if (state.flightAudioAccum <= 0) {
+          const isFast =
+            state.flightBurstTimer > 0 ||
+            state.godModeTimer > 0 ||
+            state.worldTravelTimer > 0 ||
+            state.speedHoriz >= prof.sprintSpeed * 0.95;
+          if (isFast) {
+            state.flightAudioAccum = state.godModeTimer > 0 ? 0.38 : 0.46;
+            emitMove('high_speed_flight', 'flight');
+          } else if (state.speedHoriz > 3.5) {
+            state.flightAudioAccum = 0.56;
+            emitMove('free_flight', 'flight');
+          } else {
+            state.flightAudioAccum = 0.95;
+            emitMove('hovering', 'flight');
+          }
+        }
+      } else if (state.grappleActive) {
+        if (state.speedAudioAccum <= 0) {
+          state.speedAudioAccum = 0.4;
+          emitMove('grappling_hook', 'grapple');
+        }
+      } else if (state.slideTimer > 0) {
+        if (state.speedAudioAccum <= 0) {
+          state.speedAudioAccum = 0.34;
+          emitMove('slide', 'slide');
+        }
+      } else if (state.godModeTimer > 0 || state.worldTravelTimer > 0) {
+        if (state.speedAudioAccum <= 0) {
+          state.speedAudioAccum = 0.4;
+          emitMove('god_movement', 'god');
+        }
+      } else if (state.superSpeedTimer > 0 || state.speedHoriz >= prof.superSpeed * 0.72) {
+        if (state.speedAudioAccum <= 0) {
+          state.speedAudioAccum = 0.34;
+          emitMove(state.superSpeedTimer > 0 ? 'high_speed_dash' : 'extreme_sprint', 'sonic');
         }
       }
     }

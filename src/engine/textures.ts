@@ -111,20 +111,32 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     bCtx.fillRect(rand() * 128, rand() * 128, 2, 12 + rand() * 16);
   }
 
-  // 4. Brushed / Hammered Armor Metal Albedo + Roughness
+  // 4. Smooth Forged / Satin Armor Metal Albedo + Roughness (no horizontal scanline banding)
   const [metalC, mCtx] = makeCanvas(256);
   const [metalRC, mrCtx] = makeCanvas(256);
-  mCtx.fillStyle = '#cfd6e2';
+  const mGrad = mCtx.createLinearGradient(0, 0, 256, 256);
+  mGrad.addColorStop(0, '#d8dfe9');
+  mGrad.addColorStop(0.5, '#cbd4e1');
+  mGrad.addColorStop(1, '#dce3ed');
+  mCtx.fillStyle = mGrad;
   mCtx.fillRect(0, 0, 256, 256);
-  mrCtx.fillStyle = '#555555';
+  mrCtx.fillStyle = '#5c5c5c';
   mrCtx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y++) {
-    const streak = 190 + Math.floor(rand() * 45);
-    mCtx.fillStyle = `rgba(${streak},${streak + 4},${streak + 10},0.35)`;
-    mCtx.fillRect(0, y, 256, 1);
-    const rVal = 48 + Math.floor(rand() * 75);
-    mrCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-    mrCtx.fillRect(0, y, 256, 1);
+  for (let i = 0; i < 1600; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 3 + rand() * 9;
+    const shade = 205 + Math.floor(rand() * 34);
+    mCtx.fillStyle = `rgba(${shade},${shade + 3},${shade + 7},0.06)`;
+    mCtx.beginPath();
+    mCtx.arc(x, y, r, 0, Math.PI * 2);
+    mCtx.fill();
+
+    const rVal = 82 + Math.floor(rand() * 24);
+    mrCtx.fillStyle = `rgba(${rVal},${rVal},${rVal},0.16)`;
+    mrCtx.beginPath();
+    mrCtx.arc(x, y, r, 0, Math.PI * 2);
+    mrCtx.fill();
   }
 
   // 5. Ancient Rune Emissive Texture
