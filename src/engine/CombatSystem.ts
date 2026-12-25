@@ -638,8 +638,6 @@ export class CombatSystem {
     });
     if (moveId === 'dash_slash' || moveId === 'teleport_strike') {
       this.callbacks.onPlaySfx('teleport', f.pos);
-    } else if (moveId === 'ground_slam' || moveId === 'dive_attack') {
-      this.callbacks.onPlaySfx('pillar', f.pos);
     }
     return true;
   }
@@ -727,6 +725,15 @@ export class CombatSystem {
         this.vfx.spawnBurst(hitCenterX, gy, hitCenterZ, 0xf43f5e, 18, 9, 1.15);
       }
       this.vfx.spawnDebrisDust(hitCenterX, gy, hitCenterZ, reach * 0.7, 10);
+      this._hitZonePos.set(hitCenterX, gy, hitCenterZ);
+      if (move.id === 'dive_attack') {
+        this.callbacks.onPlaySfx('dive', this._hitZonePos);
+      } else if (move.id === 'ground_slam') {
+        this.callbacks.onPlaySfx('pillar', this._hitZonePos);
+        this.callbacks.onPlaySfx('explosion', this._hitZonePos);
+      } else {
+        this.callbacks.onPlaySfx('explosion', this._hitZonePos);
+      }
       if (f.isPlayer) this.callbacks.onShake(0.32, 0.25);
     } else {
       this.vfx.spawnSlashArc(

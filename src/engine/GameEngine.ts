@@ -170,33 +170,44 @@ const CAMERA_ANGLE_CFG: Record<
 
 const WEATHER_ORDER: WeatherMode[] = ['clear', 'ash', 'storm', 'eclipse'];
 
+export interface EngineLoadProgress {
+  pct: number;
+  stage: string;
+}
+
+export interface GameEngineOptions {
+  deferInit?: boolean;
+}
+
 export class GameEngine {
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly streamCameras: THREE.PerspectiveCamera[] = [];
-  private readonly pipeline: RenderPipeline;
-  private readonly textures: ProceduralTextureSet;
-  private readonly materials: MaterialLibrary;
-  private terrain: TerrainSystem;
-  private environment: WorldEnvironment;
-  private readonly vfx: VfxSystem;
-  private readonly skillVfx: SkillVFXManager;
-  private readonly legion: LegionSystem;
+  private pipeline!: RenderPipeline;
+  private textures!: ProceduralTextureSet;
+  private materials!: MaterialLibrary;
+  private terrain!: TerrainSystem;
+  private environment!: WorldEnvironment;
+  private vfx!: VfxSystem;
+  private skillVfx!: SkillVFXManager;
+  private legion!: LegionSystem;
   private readonly banter = new BanterSystem();
   public readonly dialogueDirector = new BattleDialogueDirector();
   private onBattleDialogueSub?: (item: DialogueSubtitleItem | null) => void;
   private lastDialogueCtxAt = 0;
-  private enemies: EnemyManager;
-  private combat: CombatSystem;
-  private battleDirector: BattleDirector;
+  private enemies!: EnemyManager;
+  private combat!: CombatSystem;
+  private battleDirector!: BattleDirector;
   private saveState: PlayerRpgSaveState = loadRpgSaveState();
   private movementEngine!: MovementEngine;
   private readonly ai = new AIController();
-  private invasion: MonsterInvasionManager;
+  private invasion!: MonsterInvasionManager;
   private crowd!: CrowdInstancer;
   private readonly weaponManager = new WeaponManager();
   private readonly mountSystem = new MountSystem();
   private battlefield!: InteractiveBattlefield;
+  private bootStarted = false;
+  private bootCompleted = false;
   private mountSkillCooldown = 0;
   private readonly _fighterGrid = new SpatialHashGrid<FighterRuntime>(7.5);
   public readonly audio = new ProceduralAudio();
@@ -418,6 +429,7 @@ export class GameEngine {
     private readonly mount: HTMLElement,
     _initialAppearance: HeroAppearance,
     private readonly callbacks: EngineCallbacks,
+    options?: GameEngineOptions,
   ) {
     const w = Math.max(1, mount.clientWidth);
     const h = Math.max(1, mount.clientHeight);
@@ -430,18 +442,99 @@ export class GameEngine {
     }
 
     this.currentMap = getMapConfig('ancient_citadel');
-    this.pipeline = createRenderPipeline(mount, this.scene, this.camera);
-    this.pipeline.lighting.applyMapTheme(this.currentMap);
 
+    if (!options?.deferInit) {
+      this.bootStarted = true;
+      this.initStepPipeline();
+      this.initStepTexturesAndMaterials();
+      this.initStepTerrain();
+      this.initStepEnvironment();
+      this.initStepCoreSystems();
+      this.initStepFighters();
+      this.initStepEnemiesAndDirectors();
+      this.initStepCompileShaders();
+      this.initStepScenarioAndEvents();
+      this.initStepStartLoop();
+      this.bootCompleted = true;
+    }
+  }
+
+  private yieldToPaint(): Promise<void> {
+    if (typeof document !== 'undefined' && document.hidden) {
+      return new Promise((resolve) => {
+        window.setTimeout(resolve, 0);
+      });
+    }
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        window.setTimeout(resolve, 0);
+      });
+    });
+  }
+
+  public async bootAsync(
+    onProgress?: (progress: EngineLoadProgress) => void,
+    isCancelled?: () => boolean,
+  ): Promise<boolean> {
+    if (this.bootCompleted) {
+      onProgress?.({ pct: 100, stage: 'Sẵn sàng vào chiến trường!' });
+      return true;
+    }
+    if (this.bootStarted || this.disposed) {
+      return false;
+    }
+    this.bootStarted = true;
+
+    const aborted = () => this.disposed || Boolean(isCancelled?.());
+    const steps: Array<{ pct: number; stage: string; run: () => void }> = [
+      { pct: 8, stage: 'Đang khởi tạo đồ họa WebGL2 & ánh sáng...', run: () => this.initStepPipeline() },
+      { pct: 18, stage: 'Đang tạo vật liệu & texture địa hình...', run: () => this.initStepTexturesAndMaterials() },
+      { pct: 32, stage: 'Đang dựng bản đồ chiến trường 7km...', run: () => this.initStepTerrain() },
+      { pct: 46, stage: 'Đang kiến tạo thành trì, rừng cây & công trình...', run: () => this.initStepEnvironment() },
+      { pct: 58, stage: 'Đang nạp hiệu ứng kỹ năng, quân đoàn & thú cưỡi...', run: () => this.initStepCoreSystems() },
+      { pct: 70, stage: 'Đang tải thông số nhân vật & triệu hồi chiến tướng...', run: () => this.initStepFighters() },
+      { pct: 82, stage: 'Đang bố trí Boss Titan, quái vật & chiến sự...', run: () => this.initStepEnemiesAndDirectors() },
+      { pct: 91, stage: 'Đang biên dịch shader GPU...', run: () => this.initStepCompileShaders() },
+      { pct: 96, stage: 'Đang khởi động kịch bản mở màn & đồng bộ lưu trữ...', run: () => this.initStepScenarioAndEvents() },
+      { pct: 100, stage: 'Sẵn sàng vào chiến trường!', run: () => this.initStepStartLoop() },
+    ];
+
+    for (const step of steps) {
+      if (aborted()) return false;
+      onProgress?.({ pct: Math.max(2, step.pct - 4), stage: step.stage });
+      await this.yieldToPaint();
+      if (aborted()) return false;
+      step.run();
+      onProgress?.({ pct: step.pct, stage: step.stage });
+      await this.yieldToPaint();
+    }
+
+    if (aborted()) return false;
+    this.bootCompleted = true;
+    return true;
+  }
+
+  private initStepPipeline(): void {
+    this.pipeline = createRenderPipeline(this.mount, this.scene, this.camera);
+    this.pipeline.lighting.applyMapTheme(this.currentMap);
+  }
+
+  private initStepTexturesAndMaterials(): void {
     this.textures = createProceduralTextures(this.pipeline.renderer.capabilities.getMaxAnisotropy());
     this.materials = createMaterialLibrary(this.textures, this.pipeline.isSoftwareGl);
+  }
 
+  private initStepTerrain(): void {
     this.terrain = createTerrainSystem(this.currentMap.seed, this.materials, this.currentMap);
     this.scene.add(this.terrain.mesh, this.terrain.waterMesh);
+  }
 
+  private initStepEnvironment(): void {
     this.environment = createWorldEnvironment(this.terrain, this.materials, this.pipeline.isSoftwareGl);
     this.scene.add(this.environment.group);
+  }
 
+  private initStepCoreSystems(): void {
     this.vfx = new VfxSystem();
     this.vfx.setSoftwareGl(this.pipeline.isSoftwareGl);
     this.vfx.setEnvironmentImpactCallback((x, y, z, r) => {
@@ -486,7 +579,9 @@ export class GameEngine {
     if (this.saveState.settings?.audioSettings) {
       this.audio.director.updateSettings(this.saveState.settings.audioSettings);
     }
+  }
 
+  private initStepFighters(): void {
     this.fightersGroup.name = 'ContinentalCommanders30';
     this.scene.add(this.fightersGroup);
     this.scene.add(this.heroImpostors.group);
@@ -495,7 +590,9 @@ export class GameEngine {
 
     this.setGraphicsQuality(this.currentQuality);
     this.setTimeOfDay(this.saveState.settings?.timeOfDay || 'day');
+  }
 
+  private initStepEnemiesAndDirectors(): void {
     const willAutoStartScenario = SCENARIO_DATABASE.length > 0 && Boolean(this.playerFighter);
     this.enemies = new EnemyManager(this.terrain, this.textures, this.vfx, willAutoStartScenario);
     this.scene.add(this.enemies.group);
@@ -558,11 +655,15 @@ export class GameEngine {
         this.audio.director.playSkillDefinitionStage(mapped, def, targetPos);
       }
     });
+  }
 
+  private initStepCompileShaders(): void {
     if (!this.pipeline.isSoftwareGl) {
       this.pipeline.renderer.compile(this.scene, this.camera);
     }
+  }
 
+  private initStepScenarioAndEvents(): void {
     // Auto-enter 1 random scenario on the active map at startup (avoids redundant map rebuild on frame 0)
     if (SCENARIO_DATABASE.length > 0 && this.playerFighter) {
       const sameMapScenarios = SCENARIO_DATABASE.filter((s) => s.terrain.mapId === this.currentMap.id);
@@ -572,7 +673,6 @@ export class GameEngine {
     }
 
     this.bindEvents();
-    this.startLoop();
 
     // Hydrate IndexedDB mirror silently if primary localStorage was cleared
     void hydrateRpgSaveFromIndexedDb().then((idbSave) => {
@@ -586,6 +686,10 @@ export class GameEngine {
         if (this.playerFighter) this.applyPlayerBonusStats(this.playerFighter);
       }
     });
+  }
+
+  private initStepStartLoop(): void {
+    this.startLoop();
   }
 
   private createMovementEngine(): MovementEngine {
@@ -909,6 +1013,13 @@ export class GameEngine {
 
   private dispatchSfx(kind: string, worldPos?: THREE.Vector3) {
     this.audio.playEffect(kind as AudioKind, worldPos);
+    if (kind === 'explosion' || kind === 'pillar' || kind === 'dive') {
+      this.pushOfflineAudioCue(
+        'explosion',
+        kind === 'dive' ? 1.0 : 0.92,
+        worldPos ? { x: worldPos.x, y: worldPos.y, z: worldPos.z } : undefined,
+      );
+    }
   }
 
   public getAudioSettings(): AudioSettings {
@@ -1225,6 +1336,7 @@ export class GameEngine {
   };
 
   private onResize = () => {
+    if (this.offlineExportPaused) return;
     this.pipeline.resize(this.mount.clientWidth, this.mount.clientHeight, this.camera);
   };
 
@@ -4400,6 +4512,11 @@ export class GameEngine {
             this.aerialFlipSlamFired = true;
             this.vfx.spawnShockwave(p.pos.x, p.pos.y + 0.3, p.pos.z, 0xf59e0b, 0.8, 8.2, 0.55);
             this.vfx.spawnChiExplosion(p.pos.x, p.pos.y + 0.4, p.pos.z, 0xfef08a, 7.2);
+            this.audio.director.playMovementAction('meteor_landing', undefined, {
+              worldPos: p.pos,
+              bypassCulling: true,
+            });
+            this.pushOfflineAudioCue('explosion', 1.0, { x: p.pos.x, y: p.pos.y, z: p.pos.z });
             this.triggerShake(0.32, 0.24);
             for (let i = 0; i < this._targetsCache.length; i++) {
               const t = this._targetsCache[i];
@@ -4896,11 +5013,23 @@ export class GameEngine {
       onPlaySfx: (k, wPos) => this.dispatchSfx(k, wPos),
       onBossAudio: (stage, kind, isBoss, wPos) => this.audio.director.playBossAudio(stage, kind, isBoss, wPos),
       onLandImpact: (x, y, z, isBoss) => {
+        const refX = this.camera.position.x;
+        const refZ = this.camera.position.z;
+        const dSq = (refX - x) ** 2 + (refZ - z) ** 2;
         if (isBoss) {
           this.triggerShake(0.28, 0.22, { x, y, z });
+          this.audio.director.playMovementAction('meteor_landing', undefined, {
+            worldPos: { x, y, z },
+            bypassCulling: dSq < 68 * 68,
+          });
+          this.pushOfflineAudioCue('explosion', 1.0, { x, y, z });
           this.audio.director.playBossAudio('intro', 'ancient_boss', true, { x, y, z });
-        } else if (p && (p.pos.x - x) ** 2 + (p.pos.z - z) ** 2 < 34 * 34) {
-          this.audio.playMovementSfx('land', { x, y, z });
+        } else if (dSq < 52 * 52) {
+          this.audio.director.playMovementAction('heavy_landing', undefined, {
+            worldPos: { x, y, z },
+            bypassCulling: dSq < 28 * 28,
+          });
+          this.pushOfflineAudioCue('explosion', 0.82, { x, y, z });
         }
       },
     });
@@ -6637,6 +6766,11 @@ export class GameEngine {
               setOfflineHudOverlayCanvas: (canvas: HTMLCanvasElement | null, dirty = false) => {
                 this.pipeline.setOfflineHudOverlayCanvas(canvas, dirty);
               },
+              flushOfflineFrame: (sync = false) => {
+                this.pipeline.flushOfflineFrame(sync);
+              },
+              sampleOfflineFrameHash: () => this.pipeline.sampleOfflineFrameHash(),
+              checkOfflineGlHealth: () => this.pipeline.checkOfflineGlHealth(),
               stepAndRenderFrame: (
                 fixedDt: number,
                 simTimeSec: number,
@@ -7012,36 +7146,40 @@ export class GameEngine {
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
 
-    const dom = this.pipeline.renderer.domElement;
-    dom.removeEventListener('pointerdown', this.onPointerDown);
-    dom.removeEventListener('wheel', this.onWheel);
-    dom.removeEventListener('contextmenu', this.onContextMenu);
-    dom.removeEventListener('webglcontextlost', this.onContextLost);
-    dom.removeEventListener('webglcontextrestored', this.onContextRestored);
+    const dom = this.pipeline?.renderer?.domElement;
+    if (dom) {
+      dom.removeEventListener('pointerdown', this.onPointerDown);
+      dom.removeEventListener('wheel', this.onWheel);
+      dom.removeEventListener('contextmenu', this.onContextMenu);
+      dom.removeEventListener('webglcontextlost', this.onContextLost);
+      dom.removeEventListener('webglcontextrestored', this.onContextRestored);
+    }
 
     this.videoExport.dispose();
     this.commentator.dispose();
-    this.crowd.dispose();
+    this.crowd?.dispose();
     this.mountSystem.dispose();
-    this.battlefield.dispose();
+    this.battlefield?.dispose();
     this.fighters.forEach((f) => f.rig.dispose());
     this.heroImpostors.dispose();
     this.hpBars.dispose();
-    this.battleDirector.dispose();
-    this.combat.dispose();
-    this.legion.dispose();
-    this.invasion.dispose();
-    this.enemies.dispose();
-    this.skillVfx.dispose();
-    this.vfx.dispose();
-    this.environment.dispose();
-    this.terrain.dispose();
-    this.materials.dispose();
-    disposeProceduralTextures(this.textures);
+    this.battleDirector?.dispose();
+    this.combat?.dispose();
+    this.legion?.dispose();
+    this.invasion?.dispose();
+    this.enemies?.dispose();
+    this.skillVfx?.dispose();
+    this.vfx?.dispose();
+    this.environment?.dispose();
+    this.terrain?.dispose();
+    this.materials?.dispose();
+    if (this.textures) {
+      disposeProceduralTextures(this.textures);
+    }
     this.disposeAudioDebugVisualizer();
     this.audio.dispose();
     this.dialogueDirector.dispose();
     this.voice.dispose();
-    this.pipeline.dispose();
+    this.pipeline?.dispose();
   }
 }

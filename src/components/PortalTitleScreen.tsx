@@ -13,7 +13,7 @@ interface PortalTitleScreenProps {
   heroName: string;
   mapName: string;
   language: WebLang;
-  skipNextTime: boolean;
+  skipNextTime?: boolean;
   hasUnreadPatch?: boolean;
   currentUser: SelfPortalUser | null;
   bootstrap: PortalBootstrapData | null;
@@ -23,7 +23,7 @@ interface PortalTitleScreenProps {
   onOpenPatchNotes: () => void;
   onOpenOnlinePortal: () => void;
   onOpenAuth: (mode: 'register' | 'login' | 'profile') => void;
-  onToggleSkipNextTime: (val: boolean) => void;
+  onToggleSkipNextTime?: (val: boolean) => void;
   onToggleLanguage: (lang: WebLang) => void;
 }
 
@@ -34,7 +34,6 @@ export const PortalTitleScreen: React.FC<PortalTitleScreenProps> = ({
   heroName,
   mapName,
   language,
-  skipNextTime,
   hasUnreadPatch = false,
   currentUser,
   bootstrap,
@@ -44,7 +43,6 @@ export const PortalTitleScreen: React.FC<PortalTitleScreenProps> = ({
   onOpenPatchNotes,
   onOpenOnlinePortal,
   onOpenAuth,
-  onToggleSkipNextTime,
   onToggleLanguage,
 }) => {
   const [bannerFailed, setBannerFailed] = useState(false);
@@ -157,9 +155,9 @@ export const PortalTitleScreen: React.FC<PortalTitleScreenProps> = ({
           <button
             type="button"
             onClick={onEnterGame}
-            className="px-4 py-2 rounded-lg bg-[#c8a55b] hover:bg-[#dfba6b] text-[#140f09] text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg bg-[#c8a55b] hover:bg-[#dfba6b] text-[#140f09] text-xs font-extrabold transition-colors whitespace-nowrap shrink-0"
           >
-            {t.enterBattle}
+            Start
           </button>
         </div>
       </header>
@@ -240,10 +238,14 @@ export const PortalTitleScreen: React.FC<PortalTitleScreenProps> = ({
             <button
               type="button"
               onClick={onEnterGame}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#c8a55b] hover:bg-[#e1be70] text-[#140f09] text-sm font-extrabold shadow-xl transition-transform active:scale-[0.98] whitespace-nowrap"
+              className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#c8a55b] hover:bg-[#e1be70] text-[#140f09] text-sm font-extrabold shadow-xl transition-transform active:scale-[0.98] whitespace-nowrap"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>{saveState.level > 1 || career.killsMonsters > 0 ? t.continueSave : t.enterBattle}</span>
+              <span>
+                {saveState.level > 1 || career.killsMonsters > 0
+                  ? `START · ${t.continueSave}`
+                  : `START · ${t.enterBattle}`}
+              </span>
             </button>
 
             {!currentUser ? (
@@ -308,15 +310,11 @@ export const PortalTitleScreen: React.FC<PortalTitleScreenProps> = ({
             </div>
           )}
 
-          <label className="inline-flex items-center gap-2 text-xs text-[#b9aa8a] cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={skipNextTime}
-              onChange={(e) => onToggleSkipNextTime(e.target.checked)}
-              className="rounded border-[#8a7243] bg-[#14100b] accent-[#c8a55b]"
-            />
-            <span>{t.skipNextTime}</span>
-          </label>
+          <p className="text-[11px] text-[#b9aa8a] pt-1">
+            {language === 'vi'
+              ? 'Nhấn Start để tải bản đồ, thông số nhân vật và khởi động đồ họa 3D (0% → 100%).'
+              : 'Press Start to load the 3D map, hero stats, and graphics pipeline (0% → 100%).'}
+          </p>
         </div>
       </main>
 

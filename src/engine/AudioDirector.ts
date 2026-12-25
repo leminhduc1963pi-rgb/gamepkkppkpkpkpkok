@@ -1162,9 +1162,19 @@ export class AudioDirector {
         const isHeavy = action === 'heavy_landing' || isMeteor;
         if (isMeteor) {
           this.mixer.triggerDucking(0.42, 0.65);
-          this.playCinematicImpact('meteor', opts?.worldPos, 1.35);
+          this.playCinematicImpact('meteor', opts?.worldPos, 1.35, true);
         } else if (isHeavy) {
-          this.playCinematicImpact('ground_break', opts?.worldPos, 1.12);
+          this.playCinematicImpact('ground_break', opts?.worldPos, 1.12, true);
+        }
+        if (isHeavy) {
+          this.mixer.assetBank.playCached(ctx, input, 'land_heavy_01', {
+            gain: isMeteor ? 0.88 : 0.72,
+            pitchMin: isMeteor ? 0.78 : 0.88,
+            pitchMax: isMeteor ? 0.94 : 1.04,
+            groupKey: 'mv_land_heavy_smp',
+            maxGroupPolyphony: 4,
+            onNodeSpawned: trackSample,
+          });
         }
         fireBoom(
           isMeteor ? 1.55 : isHeavy ? 1.24 : 0.62,
@@ -1293,16 +1303,25 @@ export class AudioDirector {
     } else if (stage === 'movement') {
       if (isBoss) {
         this.mixer.assetBank.playCategorySample(ctx, input, 'BOSSES', 'boss_stomp', {
-          gain: 0.55,
-          pitchMin: 0.9,
-          pitchMax: 1.08,
+          gain: 0.72,
+          pitchMin: 0.86,
+          pitchMax: 1.04,
           groupKey: 'boss_stomp_smp',
           maxGroupPolyphony: 3,
           onNodeSpawned: trackSample,
         });
+        this.mixer.assetBank.playCategorySample(ctx, input, 'KICK', 'massive_boss', {
+          gain: 0.58,
+          pitchMin: 0.76,
+          pitchMax: 0.94,
+          filterCutoffHz: 540,
+          groupKey: 'boss_stomp_kick',
+          maxGroupPolyphony: 3,
+          onNodeSpawned: trackSample,
+        });
       }
-      this.spawnToneSweep(ctx, input, now, 72, 30, 0.2, 'sine', 0.14 * scaleWeight, route);
-      this.spawnFilteredNoise(ctx, input, now, 0.16, 'lowpass', 360, 80, 0.1, route);
+      this.spawnToneSweep(ctx, input, now, isBoss ? 96 : 78, 26, isBoss ? 0.34 : 0.22, 'sine', Math.min(0.4, 0.22 * scaleWeight), route);
+      this.spawnFilteredNoise(ctx, input, now, isBoss ? 0.28 : 0.16, 'lowpass', isBoss ? 480 : 360, 75, Math.min(0.28, 0.14 * scaleWeight), route);
     } else if (stage === 'defeat') {
       this.spawnToneSweep(ctx, input, now, pitchBase * 1.4, 28, 0.9, 'sawtooth', 0.24, route);
       this.spawnFilteredNoise(ctx, input, now, 0.85, 'lowpass', 950, 75, 0.18, route);
@@ -1465,30 +1484,49 @@ export class AudioDirector {
     kind: 'slash' | 'explosion' | 'beam' | 'lightning' | 'ground_break' | 'meteor' | 'boss_roar' | 'ultimate' | 'crit' | 'parry' | 'finisher' | 'victory',
     worldPos?: { x: number; y: number; z: number },
     powerScale = 1.0,
+    skipBankSamples = false,
   ) {
+    const isVictory = kind === 'victory';
+    const isBoomKind =
+      kind === 'explosion' ||
+      kind === 'ground_break' ||
+      kind === 'meteor' ||
+      kind === 'ultimate' ||
+      kind === 'finisher';
+    if (this.offlineClockFn && isBoomKind && !skipBankSamples) {
+      this.recordOfflineEvent({
+        domain: 'skill',
+        action: kind === 'ground_break' ? 'impact' : 'explosion',
+        element: 'earth',
+        isUltimate: kind === 'ultimate' || kind === 'meteor',
+        intensity: Math.min(1, 0.78 * powerScale),
+        worldPos,
+      });
+    }
+
     const lp = this.mixer.listenerPos;
     const dist = worldPos
       ? Math.hypot(worldPos.x - lp.x, worldPos.y - lp.y, worldPos.z - lp.z)
       : 0;
-    const isNear = !worldPos || dist <= 32;
+    const isNear = !worldPos || dist <= 48;
     const bucket = worldPos && !isNear
       ? `${Math.round(worldPos.x / 20)}_${Math.round(worldPos.z / 20)}`
       : 'near';
-    if (!this.mixer.canTrigger(`cin_${kind}_${bucket}`, isNear ? 35 : 85)) return;
-    const isVictory = kind === 'victory';
-    const route = this.mixer.allocateRoute('cinematic', isVictory ? 1.1 : 0.72, {
+    if (!this.mixer.canTrigger(`cin_${kind}_${bucket}`, isNear ? 32 : 80)) return;
+    const route = this.mixer.allocateRoute('cinematic', isVictory ? 1.1 : 0.78, {
       worldPos,
       category: 'explosion',
       priority: isNear || isVictory ? 10 : 8,
       bypassCulling: isNear || isVictory,
-      maxDistance: 200,
-      reverbSend: 0.42,
+      maxDistance: 220,
+      reverbSend: 0.44,
       sourceId: `cinematic_${kind}`,
       eventId: kind,
     });
     if (!route) return;
     const { ctx, now, input } = route;
-    const amp = Math.min(1.4, powerScale);
+    const trackSample = (node: AudioScheduledSourceNode, sDur: number) => route.trackNode(node, sDur);
+    const amp = Math.min(1.45, powerScale);
 
     if (isVictory) {
       [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
@@ -1497,14 +1535,51 @@ export class AudioDirector {
       return;
     }
 
-    // Layer 1: Transient Snap
-    this.spawnFilteredNoise(ctx, input, now, 0.06, 'highpass', 2800, 1200, 0.15 * amp, route);
-    // Layer 2: Controlled Sub-Bass Punch (40-85 Hz)
-    this.spawnToneSweep(ctx, input, now, 92, 34, 0.42, 'sine', 0.24 * amp, route);
+    if (!skipBankSamples && isBoomKind) {
+      this.mixer.assetBank.playCategorySample(ctx, input, 'EXPLOSIONS', undefined, {
+        gain: Math.min(0.92, 0.72 * amp),
+        pitchMin: kind === 'meteor' ? 0.72 : 0.78,
+        pitchMax: kind === 'meteor' ? 0.92 : 1.02,
+        filterCutoffHz: Math.min(1850, 920 + amp * 520),
+        groupKey: `cin_exp_${kind}`,
+        maxGroupPolyphony: 4,
+        onNodeSpawned: trackSample,
+      });
+      this.mixer.assetBank.playCategorySample(
+        ctx,
+        input,
+        'KICK',
+        kind === 'meteor' || kind === 'ultimate' ? 'massive_boss' : 'cinematic_impact',
+        {
+          gain: Math.min(0.88, 0.64 * amp),
+          pitchMin: 0.74,
+          pitchMax: 0.96,
+          filterCutoffHz: 580,
+          groupKey: `cin_kick_${kind}`,
+          maxGroupPolyphony: 4,
+          onNodeSpawned: trackSample,
+        },
+      );
+      if (kind === 'ground_break' || kind === 'meteor') {
+        this.mixer.assetBank.playCached(ctx, input, 'land_heavy_01', {
+          gain: Math.min(0.85, 0.68 * amp),
+          pitchMin: kind === 'meteor' ? 0.78 : 0.88,
+          pitchMax: kind === 'meteor' ? 0.94 : 1.04,
+          groupKey: 'cin_land_heavy',
+          maxGroupPolyphony: 3,
+          onNodeSpawned: trackSample,
+        });
+      }
+    }
+
+    // Layer 1: Crisp Transient Crack
+    this.spawnFilteredNoise(ctx, input, now, 0.065, 'bandpass', 2200, 680, 0.16 * amp, route);
+    // Layer 2: Seismic Sub-Bass Punch
+    this.spawnToneSweep(ctx, input, now, isBoomKind ? 124 : 92, 24, isBoomKind ? 0.54 : 0.42, 'sine', Math.min(0.42, (isBoomKind ? 0.34 : 0.24) * amp), route);
     // Layer 3: Mid Body Slam
-    this.spawnToneSweep(ctx, input, now, kind === 'lightning' ? 420 : 175, 48, 0.32, 'sawtooth', 0.16 * amp, route);
-    // Layer 4 & 5: Energy Texture + High Crisp Detail
-    this.spawnFilteredNoise(ctx, input, now, 0.44, 'lowpass', kind === 'lightning' ? 3200 : 1350, 95, 0.18 * amp, route);
+    this.spawnToneSweep(ctx, input, now, kind === 'lightning' ? 420 : isBoomKind ? 185 : 175, 36, 0.36, 'sawtooth', Math.min(0.28, (isBoomKind ? 0.22 : 0.16) * amp), route);
+    // Layer 4 & 5: Low-End Rock Shatter Rumble + Crisp Detail
+    this.spawnFilteredNoise(ctx, input, now, isBoomKind ? 0.54 : 0.44, 'lowpass', kind === 'lightning' ? 3200 : isBoomKind ? 1480 : 1350, 75, Math.min(0.32, (isBoomKind ? 0.25 : 0.18) * amp), route);
     if (kind === 'ultimate' || kind === 'finisher' || kind === 'crit') {
       this.spawnMetallicShimmer(ctx, input, now, 1480, 0.38, 0.08 * amp, route);
     }
@@ -1663,12 +1738,12 @@ export class AudioDirector {
       const p = worldPos || this.mixer.listenerPos;
       return this.scheduleThunderFromFlash(p.x + 24, p.y + 22, p.z - 18);
     }
-    if (kind === 'explosion') return this.playCinematicImpact('explosion', worldPos, 1.1);
+    if (kind === 'explosion') return this.playCinematicImpact('explosion', worldPos, 1.25);
     if (kind === 'teleport') return this.playMovementAction('teleport', this.surfaceMat, { worldPos });
     if (kind === 'fly') return this.playMovementAction('free_flight', this.surfaceMat, { worldPos });
     if (kind === 'slide') return this.playMovementAction('slide', this.surfaceMat, { worldPos });
-    if (kind === 'dive') return this.playMovementAction('meteor_landing', this.surfaceMat, { worldPos });
-    if (kind === 'pillar') return this.playCinematicImpact('ground_break', worldPos, 1.0);
+    if (kind === 'dive') return this.playMovementAction('meteor_landing', this.surfaceMat, { worldPos, bypassCulling: true });
+    if (kind === 'pillar') return this.playCinematicImpact('ground_break', worldPos, 1.22);
     if (kind === 'charge') return this.playWeaponEvent('weapon_charge', 'legendary', { worldPos });
     if (kind === 'timeFreeze') return this.skills.playSkillStage('impact', { element: 'cosmic', effect: 'timeFreeze' }, worldPos || 0);
     if (kind === 'flame') return this.skills.playSkillStage('impact', { element: 'fire', pattern: 'fire_tornado' }, worldPos || 0);

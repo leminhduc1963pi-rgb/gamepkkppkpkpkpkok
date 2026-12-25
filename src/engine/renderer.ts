@@ -104,6 +104,9 @@ export interface RenderPipeline {
   getMaxRenderDimension: () => number;
   prepareOfflineSize: (targetW: number, targetH: number, camera: THREE.PerspectiveCamera) => { glW: number; glH: number };
   setOfflineHudOverlayCanvas: (canvas: HTMLCanvasElement | null, dirty?: boolean) => void;
+  flushOfflineFrame: (sync?: boolean) => void;
+  sampleOfflineFrameHash: () => number;
+  checkOfflineGlHealth: () => { lost: boolean; error: number; bufW: number; bufH: number };
   resize: (width: number, height: number, camera: THREE.PerspectiveCamera) => void;
   renderFrame: (scene: THREE.Scene, camera: THREE.PerspectiveCamera) => void;
   renderMultiStreamViews: (scene: THREE.Scene, views: MultiStreamView[]) => void;
@@ -923,26 +926,96 @@ export function createRenderPipeline(
     cam: THREE.PerspectiveCamera,
   ): { glW: number; glH: number } => {
     const maxDim = getMaxRenderDimension() & ~1;
-    const aspect = targetW / Math.max(1, targetH);
-    const glW = Math.max(2, Math.min(Math.round(targetW) & ~1, maxDim));
-    const glH = Math.max(2, Math.min(Math.round(glW / aspect) & ~1, maxDim));
+    const fitScale = Math.min(1, maxDim / Math.max(1, targetW), maxDim / Math.max(1, targetH));
+    const glW = Math.max(2, Math.round(targetW * fitScale) & ~1);
+    const glH = Math.max(2, Math.round(targetH * fitScale) & ~1);
     cam.aspect = glW / Math.max(1, glH);
     cam.updateProjectionMatrix();
+    renderer.setRenderTarget(null);
     renderer.setPixelRatio(1);
     renderer.setSize(glW, glH, false);
-    // Only bypass HalfFloat EffectComposer at 8K (>=5120px) to protect VRAM; keep full Bloom/PostFX at <=4K!
-    offlineBypassComposer = glW >= 5120;
-    if (composer && !offlineBypassComposer) {
-      composer.setPixelRatio(1);
-      composer.setSize(glW, glH);
-      bloomPass?.resolution.set(
-        Math.max(1, Math.min(960, Math.floor(glW / 2))),
-        Math.max(1, Math.min(540, Math.floor(glH / 2))),
-      );
+    // Bypass HalfFloat EffectComposer only for ultra-large render targets (>4K) to prevent VRAM OOM
+    offlineBypassComposer = Math.max(glW, glH) >= 5120 || glW * glH >= 16_000_000;
+    if (composer) {
+      if (!offlineBypassComposer) {
+        composer.setPixelRatio(1);
+        composer.setSize(glW, glH);
+        bloomPass?.resolution.set(
+          Math.max(1, Math.min(960, Math.floor(glW / 2))),
+          Math.max(1, Math.min(540, Math.floor(glH / 2))),
+        );
+      } else {
+        // Free VRAM held by unused HalfFloat composer/bloom targets during direct rendering
+        composer.setPixelRatio(1);
+        composer.setSize(16, 16);
+        bloomPass?.resolution.set(4, 4);
+      }
+    }
+    if (renderer.shadowMap.enabled) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowPosDirty = true;
+    }
+    // Drain stale GL errors prior to the offline export pass
+    try {
+      const gl = renderer.getContext();
+      if (gl && !gl.isContextLost()) {
+        for (let e = 0; e < 4 && gl.getError() !== gl.NO_ERROR; e++) {
+          // clear error queue
+        }
+      }
+    } catch {
+      // Ignore query errors
     }
     lastViewportW = -1;
     lastViewportH = -1;
     return { glW, glH };
+  };
+
+  const flushOfflineFrame = (sync = false) => {
+    const gl = renderer.getContext();
+    if (!gl || gl.isContextLost()) return;
+    if (sync) {
+      gl.finish();
+    } else {
+      gl.flush();
+    }
+  };
+
+  const _probePx = new Uint8Array(16); // 2×2 RGBA patch
+  const sampleOfflineFrameHash = (): number => {
+    const gl = renderer.getContext();
+    if (!gl || gl.isContextLost()) return -1;
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    if (w < 4 || h < 4) return -2;
+    renderer.setRenderTarget(null);
+    let hash = 2166136261 >>> 0;
+    const coords: Array<[number, number]> = [
+      [Math.floor(w * 0.25), Math.floor(h * 0.25)],
+      [Math.floor(w * 0.5), Math.floor(h * 0.5)],
+      [Math.floor(w * 0.72), Math.floor(h * 0.62)],
+    ];
+    for (let c = 0; c < coords.length; c++) {
+      const [sx, sy] = coords[c];
+      gl.readPixels(sx, sy, 2, 2, gl.RGBA, gl.UNSIGNED_BYTE, _probePx);
+      for (let i = 0; i < 16; i++) {
+        hash = Math.imul(hash ^ _probePx[i], 16777619) >>> 0;
+      }
+    }
+    return hash;
+  };
+
+  const checkOfflineGlHealth = (): { lost: boolean; error: number; bufW: number; bufH: number } => {
+    const gl = renderer.getContext();
+    if (!gl) return { lost: true, error: -1, bufW: 0, bufH: 0 };
+    const lost = gl.isContextLost();
+    const error = lost ? 0 : gl.getError();
+    return {
+      lost,
+      error,
+      bufW: gl.drawingBufferWidth || 0,
+      bufH: gl.drawingBufferHeight || 0,
+    };
   };
 
   const resize = (w: number, h: number, cam: THREE.PerspectiveCamera) => {
@@ -1040,6 +1113,8 @@ export function createRenderPipeline(
     if (!turbo200Enabled && composer && bloomEnabled && !isSoftwareGl && !offlineBypassComposer) {
       composer.render();
     } else {
+      renderer.autoClear = true;
+      renderer.setRenderTarget(null);
       renderer.render(sc, cam);
     }
     drawOfflineHudQuad();
@@ -1136,6 +1211,9 @@ export function createRenderPipeline(
     getMaxRenderDimension,
     prepareOfflineSize,
     setOfflineHudOverlayCanvas,
+    flushOfflineFrame,
+    sampleOfflineFrameHash,
+    checkOfflineGlHealth,
     resize,
     renderFrame,
     renderMultiStreamViews,

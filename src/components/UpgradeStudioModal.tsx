@@ -573,7 +573,7 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       Kết Xuất Video Offline (WebGL + Canvas 2D + WebCodecs)
                     </h3>
                     <p className="text-xs text-[#b9aa8a]">
-                      Kết xuất từng khung hình ở đúng độ phân giải mục tiêu (HD → 8K), vẽ trực tiếp HUD trên Canvas 2D,
+                      Kết xuất từng khung hình ở đúng độ phân giải mục tiêu (HD → 4K), vẽ trực tiếp HUD trên Canvas 2D,
                       mã hóa phần cứng H.264/HEVC/AV1/VP9 đến 250 FPS và đóng gói .MP4 / .WEBM nội bộ (đã xóa hoàn toàn chế độ quay màn hình MediaRecorder).
                     </p>
                   </div>
@@ -620,18 +620,16 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       onChange={(e) => {
                         const res = e.target.value as VideoResolutionPreset;
                         const recBitrate =
-                          res === '8k' || res === 'tiktok_8k'
-                            ? 120
-                            : res === '4k' || res === 'tiktok_4k'
-                              ? 45
-                              : res === '1440p' ||
-                                  res === 'tiktok_1440p' ||
-                                  res === 'portrait_4_5_2k' ||
-                                  res === 'square_2k'
-                                ? 24
-                                : res === '720p' || res === 'tiktok_720p'
-                                  ? 8
-                                  : 16;
+                          res === '4k' || res === 'tiktok_4k'
+                            ? 45
+                            : res === '1440p' ||
+                                res === 'tiktok_1440p' ||
+                                res === 'portrait_4_5_2k' ||
+                                res === 'square_2k'
+                              ? 24
+                              : res === '720p' || res === 'tiktok_720p'
+                                ? 8
+                                : 16;
                         updateVideo({
                           resolution: res,
                           bitrateMbps: Math.max(videoConfig.bitrateMbps, recBitrate),
@@ -644,7 +642,6 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                         <option value="tiktok_1080p">9:16 Full HD — 1080×1920 (Chuẩn TikTok / Shorts)</option>
                         <option value="tiktok_1440p">9:16 2K — 1440×2560 (Sắc nét)</option>
                         <option value="tiktok_4k">9:16 4K UHD — 2160×3840 (Ultra Shorts)</option>
-                        <option value="tiktok_8k">9:16 8K UHD — 4320×7680 (Master Dọc)</option>
                       </optgroup>
                       <optgroup label="Khung Dọc Feed &amp; Vuông (IG / FB / YT / TikTok)">
                         <option value="portrait_4_5_1080">4:5 Dọc Feed — 1080×1350 (IG/FB/YT)</option>
@@ -659,7 +656,6 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                         <option value="1080p">16:9 Full HD — 1920×1080</option>
                         <option value="1440p">16:9 2K QHD — 2560×1440</option>
                         <option value="4k">16:9 4K UHD — 3840×2160</option>
-                        <option value="8k">16:9 8K UHD — 7680×4320</option>
                       </optgroup>
                     </select>
                   </label>
@@ -743,8 +739,7 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       <option value={16}>16 Mbps (Chuẩn HD)</option>
                       <option value={24}>24 Mbps (Cao 2K/4K)</option>
                       <option value={45}>45 Mbps (Siêu nét 4K)</option>
-                      <option value={80}>80 Mbps (240–250 FPS)</option>
-                      <option value={120}>120 Mbps (Master 8K)</option>
+                      <option value={80}>80 Mbps (4K 120–250 FPS)</option>
                     </select>
                   </label>
 

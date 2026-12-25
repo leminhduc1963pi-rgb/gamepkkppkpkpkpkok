@@ -1487,6 +1487,7 @@ export class EnemyManager {
             this.vfx.spawnDebrisDust(e.pos.x, e.pos.y, e.pos.z, 6.5, 16);
             this.vfx.spawnBurst(e.pos.x, e.pos.y + 1.0, e.pos.z, skColor, 30, 10, 1.5);
             cb.onBossAudio?.(e.phase >= 2 ? 'ultimate' : 'special', e.kind, true, e.pos);
+            cb.onPlaySfx('explosion', e.pos);
             cb.onPlaySfx(e.pendingSkill === 'freeze_field' ? 'frost' : 'flame', e.pos);
             applyAoeToTargets(e.pos.x, e.pos.z, rad, dmg, e.kind === 'boss', dx, dz);
           } else if (e.pendingSkill === 'lightning' || e.pendingSkill === 'chaos_meteor') {
@@ -1551,6 +1552,7 @@ export class EnemyManager {
             // NEW SKILL 3: 3 diverging seismic fissure waves
             cb.onBossAudio?.('special', e.kind, true, e.pos);
             cb.onPlaySfx('pillar', e.pos);
+            cb.onPlaySfx('explosion', e.pos);
             for (let f = -1; f <= 1; f++) {
               const ang = e.yaw + f * 0.34;
               const rx = e.pos.x + Math.sin(ang) * (rad * 0.65);
@@ -1727,6 +1729,7 @@ export class EnemyManager {
             if (e.kind === 'boss') {
               this.vfx.spawnShockwave(e.pos.x, groundY, e.pos.z, 0x94a3b8, 0.7, 7.2, 0.42);
               cb.onBossAudio?.('movement', e.kind, true, e.pos);
+              cb.onPlaySfx(impactVy < -12 ? 'dive' : 'pillar', e.pos);
             }
           }
         }

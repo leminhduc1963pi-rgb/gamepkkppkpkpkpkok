@@ -1,12 +1,10 @@
 import {
   ArrayBufferTarget as Mp4ArrayBufferTarget,
-  FileSystemWritableFileStreamTarget as Mp4FileSystemWritableFileStreamTarget,
   Muxer as Mp4Muxer,
   StreamTarget as Mp4StreamTarget,
 } from 'mp4-muxer';
 import {
   ArrayBufferTarget as WebmArrayBufferTarget,
-  FileSystemWritableFileStreamTarget as WebmFileSystemWritableFileStreamTarget,
   Muxer as WebmMuxer,
   StreamTarget as WebmStreamTarget,
 } from 'webm-muxer';
@@ -35,12 +33,10 @@ export type VideoResolutionPreset =
   | '1080p'
   | '1440p'
   | '4k'
-  | '8k'
   | 'tiktok_720p'
   | 'tiktok_1080p'
   | 'tiktok_1440p'
   | 'tiktok_4k'
-  | 'tiktok_8k'
   | 'portrait_4_5_1080'
   | 'portrait_4_5_2k'
   | 'portrait_3_4_1080'
@@ -306,6 +302,9 @@ export interface OfflineExportCallbacks {
     includeHud?: boolean,
   ) => {
     setOfflineHudOverlayCanvas?: (canvas: HTMLCanvasElement | null, dirty?: boolean) => void;
+    flushOfflineFrame?: (sync?: boolean) => void;
+    sampleOfflineFrameHash?: () => number;
+    checkOfflineGlHealth?: () => { lost: boolean; error: number; bufW: number; bufH: number };
     stepAndRenderFrame: (
       fixedDt: number,
       simTimeSec: number,
@@ -347,12 +346,10 @@ export const RESOLUTION_DIMENSIONS: Record<VideoResolutionPreset, { w: number; h
   '1080p': { w: 1920, h: 1080, label: '1920×1080 (Full HD 16:9)' },
   '1440p': { w: 2560, h: 1440, label: '2560×1440 (2K QHD 16:9)' },
   '4k': { w: 3840, h: 2160, label: '3840×2160 (4K UHD 16:9)' },
-  '8k': { w: 7680, h: 4320, label: '7680×4320 (8K UHD 16:9)' },
   tiktok_720p: { w: 720, h: 1280, label: '720×1280 (9:16 HD TikTok/Shorts)' },
   tiktok_1080p: { w: 1080, h: 1920, label: '1080×1920 (9:16 Full HD TikTok/Shorts)' },
   tiktok_1440p: { w: 1440, h: 2560, label: '1440×2560 (9:16 2K TikTok/Shorts)' },
   tiktok_4k: { w: 2160, h: 3840, label: '2160×3840 (9:16 4K TikTok/Shorts)' },
-  tiktok_8k: { w: 4320, h: 7680, label: '4320×7680 (9:16 8K Master Dọc)' },
   portrait_4_5_1080: { w: 1080, h: 1350, label: '1080×1350 (4:5 Dọc Feed IG/YT)' },
   portrait_4_5_2k: { w: 1440, h: 1800, label: '1440×1800 (4:5 2K Dọc Feed)' },
   portrait_3_4_1080: { w: 1080, h: 1440, label: '1080×1440 (3:4 Dọc Reels/TikTok)' },
@@ -388,6 +385,8 @@ interface ResolvedWebCodecsVideo {
   hardwareAcceleration: HardwareAcceleration;
   encoderFramerate: number;
   latencyMode: LatencyMode;
+  bitrateMode?: VideoEncoderBitrateMode;
+  bitrateBps?: number;
   avcFormat?: 'avc' | 'annexb';
 }
 
@@ -403,9 +402,17 @@ const WEBCODECS_CANDIDATES: Record<Exclude<VideoCodecFamily, 'auto'>, string[]> 
     'avc1.42E01F',
     'avc1.42001E',
   ],
-  hevc: ['hvc1.1.6.L183.B0', 'hev1.1.6.L153.B0', 'hvc1.1.6.L150.90', 'hvc1.1.6.L123.B0'],
-  av1: ['av01.0.16M.08', 'av01.0.12M.08', 'av01.0.09M.08', 'av01.0.05M.08'],
-  vp9: ['vp09.00.61.08', 'vp09.00.51.08', 'vp09.00.41.08', 'vp09.00.31.08'],
+  hevc: [
+    'hvc1.1.6.L186.B0',
+    'hvc1.1.6.L183.B0',
+    'hvc1.1.6.L180.B0',
+    'hev1.1.6.L183.B0',
+    'hev1.1.6.L153.B0',
+    'hvc1.1.6.L150.90',
+    'hvc1.1.6.L123.B0',
+  ],
+  av1: ['av01.0.17M.08', 'av01.0.16M.08', 'av01.0.12M.08', 'av01.0.09M.08', 'av01.0.05M.08'],
+  vp9: ['vp09.00.62.08', 'vp09.00.61.08', 'vp09.00.60.08', 'vp09.00.51.08', 'vp09.00.41.08', 'vp09.00.31.08'],
   vp8: ['vp8'],
 };
 
@@ -422,24 +429,19 @@ async function resolveBestWebCodecsVideo(
   const evenW = Math.max(2, Math.round(width) & ~1);
   const evenH = Math.max(2, Math.round(height) & ~1);
   const allFamilies: Array<Exclude<VideoCodecFamily, 'auto'>> = ['avc', 'hevc', 'av1', 'vp9', 'vp8'];
-
-  const order: Array<Exclude<VideoCodecFamily, 'auto'>> =
+  const familyOrder: Array<Exclude<VideoCodecFamily, 'auto'>> =
     prefCodec === 'auto'
       ? prefContainer === 'webm'
-        ? ['vp9', 'av1', 'vp8', 'avc', 'hevc']
+        ? ['vp9', 'av1', 'vp8', 'hevc', 'avc']
         : allFamilies
       : [prefCodec, ...allFamilies.filter((c) => c !== prefCodec)];
 
   const accelOrder: HardwareAcceleration[] = ['prefer-hardware', 'no-preference'];
-  // If browser rejects >120 fps in encoder config (e.g. 240/250 FPS), configure encoder at 120
-  // while preserving true 240/250 FPS integer microsecond timestamps in VideoFrame & muxer.
   const fpsTryList = fps > 120 ? [fps, 120] : [fps];
-
   const latencyOrder: LatencyMode[] = ['quality', 'realtime'];
 
   for (const accel of accelOrder) {
-    for (const family of order) {
-      // WebM accepts VP9/AV1/VP8; MP4 accepts AVC/HEVC/AV1/VP9
+    for (const family of familyOrder) {
       const targetContainer: VideoContainerFormat =
         prefContainer === 'webm' && (family === 'avc' || family === 'hevc')
           ? 'mp4'
@@ -464,19 +466,19 @@ async function resolveBestWebCodecsVideo(
             }
             try {
               const res = await VideoEncoder.isConfigSupported(cfg);
-              if (res.supported) {
-                return {
-                  family,
-                  codecString,
-                  muxerCodecMp4: family === 'vp8' ? 'vp9' : family,
-                  muxerCodecWebm: family === 'av1' ? 'V_AV1' : family === 'vp8' ? 'V_VP8' : 'V_VP9',
-                  container: targetContainer,
-                  hardwareAcceleration: accel,
-                  encoderFramerate: tryFps,
-                  latencyMode,
-                  avcFormat: family === 'avc' ? 'avc' : undefined,
-                };
-              }
+              if (!res.supported) continue;
+              return {
+                family,
+                codecString,
+                muxerCodecMp4: family === 'vp8' ? 'vp9' : family,
+                muxerCodecWebm: family === 'av1' ? 'V_AV1' : family === 'vp8' ? 'V_VP8' : 'V_VP9',
+                container: targetContainer,
+                hardwareAcceleration: accel,
+                encoderFramerate: tryFps,
+                latencyMode,
+                bitrateBps,
+                avcFormat: family === 'avc' ? 'avc' : undefined,
+              };
             } catch {
               // Try next codec profile
             }
@@ -2740,20 +2742,16 @@ export class VideoExportEngine {
     const longEdge = Math.max(targetW, targetH);
     const fps = this.config.fps;
     const minRecommendedBps =
-      longEdge >= 7680
+      longEdge >= 3840
         ? fps >= 60
-          ? 110_000_000
-          : 85_000_000
-        : longEdge >= 3840
-          ? fps >= 60
-            ? 45_000_000
-            : 32_000_000
-          : longEdge >= 2560
-            ? 24_000_000
-            : 8_000_000;
+          ? 45_000_000
+          : 32_000_000
+        : longEdge >= 2560
+          ? 24_000_000
+          : 8_000_000;
     const bitrateBps = Math.max(
       minRecommendedBps,
-      Math.min(180_000_000, this.config.bitrateMbps * 1_000_000),
+      Math.min(100_000_000, this.config.bitrateMbps * 1_000_000),
     );
     const totalFrames = Math.max(1, Math.round(this.config.clipDurationSec * fps));
 
@@ -2793,6 +2791,7 @@ export class VideoExportEngine {
       opts.onError(errText);
       return;
     }
+
 
     // 0A + 0B. Preload /AUDIO/ SFX bank AND synthesize initial TTS script CONCURRENTLY (zero serial stall)
     const needsSfxMusicBank =
@@ -2904,6 +2903,8 @@ export class VideoExportEngine {
     let videoEncoder: VideoEncoder | null = null;
     let audioEncoder: AudioEncoder | null = null;
     let opfsSession: { fileHandle: FileSystemFileHandle; writable: FileSystemWritableFileStream } | null = null;
+    let opfsWriteQueue: Promise<void> = Promise.resolve();
+    let opfsWriteError: Error | null = null;
 
     try {
       pipelineSession = opts.prepareOfflineFramePipeline!(dim.w, dim.h, totalFrames, this.config.includeHud);
@@ -2915,6 +2916,12 @@ export class VideoExportEngine {
       const canGpuCompositeHud = canZeroCopyGpu && this.config.includeHud && gpuHudSupported;
       const compCtx = canZeroCopyGpu ? null : this.getOrCreateCompositionCanvas(dim.w, dim.h);
       const compCanvas = canZeroCopyGpu ? null : this.offlineCanvas!;
+      const probeCanvas = canZeroCopyGpu ? null : document.createElement('canvas');
+      if (probeCanvas) {
+        probeCanvas.width = 16;
+        probeCanvas.height = 9;
+      }
+      const probeCtx = probeCanvas ? probeCanvas.getContext('2d', { willReadFrequently: true }) : null;
       const hudTexScale = Math.min(1, 3840 / Math.max(1, Math.max(dim.w, dim.h)));
       const hudTexW = Math.max(2, Math.round(dim.w * hudTexScale) & ~1);
       const hudTexH = Math.max(2, Math.round(dim.h * hudTexScale) & ~1);
@@ -2929,7 +2936,7 @@ export class VideoExportEngine {
 
       let finalizedBlob: Blob | null = null;
       const estimatedOutputBytes = (bitrateBps / 8) * this.config.clipDurationSec;
-      const useDiskOrPaged = this.config.clipDurationSec > 90 || estimatedOutputBytes > 380 * 1024 * 1024;
+      const useDiskOrPaged = this.config.clipDurationSec > 90 || estimatedOutputBytes > 750 * 1024 * 1024;
       if (useDiskOrPaged) {
         opfsSession = await openOpfsTempWritable(filename);
       }
@@ -2939,6 +2946,20 @@ export class VideoExportEngine {
         );
       }
 
+      const enqueueOpfsWrite = (data: Uint8Array, position: number) => {
+        if (!opfsSession) return;
+        const copy = new Uint8Array(data.byteLength);
+        copy.set(data);
+        opfsWriteQueue = opfsWriteQueue
+          .then(async () => {
+            if (opfsWriteError || !opfsSession) return;
+            await opfsSession.writable.write({ type: 'write', data: copy, position });
+          })
+          .catch((err) => {
+            opfsWriteError = err instanceof Error ? err : new Error(String(err));
+          });
+      };
+
       const mp4Collector =
         useContainer === 'mp4' && useDiskOrPaged && !opfsSession ? createPagedStreamCollector('video/mp4') : null;
       const webmCollector =
@@ -2947,7 +2968,7 @@ export class VideoExportEngine {
       const mp4Target =
         useContainer === 'mp4'
           ? opfsSession
-            ? new Mp4FileSystemWritableFileStreamTarget(opfsSession.writable, { chunkSize: STREAM_PAGE_BYTES })
+            ? new Mp4StreamTarget({ onData: enqueueOpfsWrite, chunked: true, chunkSize: STREAM_PAGE_BYTES })
             : mp4Collector
               ? new Mp4StreamTarget({ onData: mp4Collector.write, chunked: false })
               : new Mp4ArrayBufferTarget()
@@ -2955,7 +2976,7 @@ export class VideoExportEngine {
       const webmTarget =
         useContainer === 'webm'
           ? opfsSession
-            ? new WebmFileSystemWritableFileStreamTarget(opfsSession.writable, { chunkSize: STREAM_PAGE_BYTES })
+            ? new WebmStreamTarget({ onData: enqueueOpfsWrite, chunked: true, chunkSize: STREAM_PAGE_BYTES })
             : webmCollector
               ? new WebmStreamTarget({ onData: webmCollector.write, chunked: false })
               : new WebmArrayBufferTarget()
@@ -3014,17 +3035,60 @@ export class VideoExportEngine {
         for (const w of copy) w();
       };
 
+      const activeBitrateBps = activeVideo.bitrateBps ?? bitrateBps;
       this.currentStage = 'VẼ_&_MÃ_HÓA_VIDEO';
       this.logExport(
         'info',
         'KHỞI_TẠO_MUXER',
-        `Codec video=${activeVideo.codecString} (${activeVideo.hardwareAcceleration}) · audio=${resolvedAudio ? `${resolvedAudio.codecString}@${audioSampleRate}Hz` : 'tắt'} · storage=${opfsSession ? 'OPFS' : mp4Collector || webmCollector ? 'Paged-RAM' : 'RAM'}`,
+        `Codec video=${activeVideo.codecString} (${activeVideo.hardwareAcceleration}/${activeVideo.latencyMode}/${activeVideo.bitrateMode ?? 'default'}@${Math.round(activeBitrateBps / 1_000_000)}Mbps) · capture=${canZeroCopyGpu ? 'ZeroCopy-GPU' : canGpuCompositeHud ? 'GPU-HUD+Blit' : '2D-Snapshot'} · gl=${opts.canvas.width}×${opts.canvas.height} · target=${dim.w}×${dim.h} · audio=${resolvedAudio ? `${resolvedAudio.codecString}@${audioSampleRate}Hz` : 'tắt'} · storage=${opfsSession ? 'OPFS-FIFO' : mp4Collector || webmCollector ? 'Paged-RAM' : 'RAM'}`,
       );
 
+      let encodedVideoChunks = 0;
+      let encodedKeyFrames = 0;
+      let encodedDeltaChunks = 0;
+      let firstChunkBytes = 0;
+      let deltaChunkBytesSum = 0;
+      let maxChunkBytes = 0;
+      let firstDecoderConfig: VideoDecoderConfig | null = null;
+      let decoderDescBytes = 0;
+      let decoderColorTag = '';
+      let lastChunkTs = -1;
+      let tsOutOfOrder = 0;
+      let dupChunkTs = 0;
+      let minTsStepUs = Infinity;
+      let maxTsStepUs = 0;
       videoEncoder = new VideoEncoder({
         output: (chunk, meta) => {
           try {
             this.byteCount += chunk.byteLength;
+            encodedVideoChunks++;
+            if (encodedVideoChunks === 1) firstChunkBytes = chunk.byteLength;
+            if (chunk.byteLength > maxChunkBytes) maxChunkBytes = chunk.byteLength;
+            if (chunk.type === 'key') {
+              encodedKeyFrames++;
+            } else {
+              encodedDeltaChunks++;
+              deltaChunkBytesSum += chunk.byteLength;
+            }
+            if (lastChunkTs >= 0) {
+              const step = chunk.timestamp - lastChunkTs;
+              if (step < 0) tsOutOfOrder++;
+              else if (step === 0) dupChunkTs++;
+              else {
+                if (step < minTsStepUs) minTsStepUs = step;
+                if (step > maxTsStepUs) maxTsStepUs = step;
+              }
+            }
+            lastChunkTs = chunk.timestamp;
+            if (meta?.decoderConfig && !firstDecoderConfig) {
+              firstDecoderConfig = meta.decoderConfig;
+              const desc = meta.decoderConfig.description;
+              decoderDescBytes = desc ? desc.byteLength : 0;
+              const cs = meta.decoderConfig.colorSpace;
+              decoderColorTag = cs
+                ? `${cs.primaries ?? '?'}/${cs.transfer ?? '?'}/${cs.matrix ?? '?'}${cs.fullRange ? '/full' : '/tv'}`
+                : 'none';
+            }
             if (mp4Muxer) mp4Muxer.addVideoChunk(chunk, meta);
             else if (webmMuxer) webmMuxer.addVideoChunk(chunk, meta);
           } catch (muxErr) {
@@ -3043,11 +3107,14 @@ export class VideoExportEngine {
         codec: activeVideo.codecString,
         width: dim.w,
         height: dim.h,
-        bitrate: bitrateBps,
+        bitrate: activeBitrateBps,
         framerate: activeVideo.encoderFramerate,
         hardwareAcceleration: activeVideo.hardwareAcceleration,
         latencyMode: activeVideo.latencyMode,
       };
+      if (activeVideo.bitrateMode) {
+        videoCfg.bitrateMode = activeVideo.bitrateMode;
+      }
       if (activeVideo.avcFormat) {
         videoCfg.avc = { format: activeVideo.avcFormat };
       }
@@ -3058,11 +3125,9 @@ export class VideoExportEngine {
       const totalPixels = dim.w * dim.h;
       const maxQueueDepth =
         activeVideo.hardwareAcceleration === 'prefer-hardware'
-          ? totalPixels > 16_000_000
-            ? 2
-            : totalPixels > 4_000_000
-              ? 4
-              : 6
+          ? totalPixels > 4_000_000
+            ? 4
+            : 6
           : 3;
       const hudUpdateStride = Math.max(2, Math.round(fps / 12));
       const zeroCopyTag = canZeroCopyGpu
@@ -3076,36 +3141,46 @@ export class VideoExportEngine {
       let lastYieldMs = performance.now();
       let lastProgressMs = lastYieldMs;
       const codecUpper = activeVideo.family.toUpperCase();
+      let glHashSamples = 0;
+      let glHashChanges = 0;
+      let lastGlHash: number | null = null;
+      let compHashSamples = 0;
+      let compHashChanges = 0;
+      let lastCompHash: number | null = null;
+      let lastGlErrorCode = 0;
 
       for (let i = 0; i < totalFrames; i++) {
-        if (this.offlineStopRequested || encoderFailure || videoEncoder.state === 'closed') break;
+        if (this.offlineStopRequested || encoderFailure || opfsWriteError || videoEncoder.state === 'closed') break;
 
-        // Adaptive backpressure pipeline: prevents GPU VRAM overflow on 4K/8K while keeping hardware NVENC/QSV busy
+        // Adaptive backpressure pipeline: prevents GPU VRAM overflow on 4K while keeping hardware NVENC/QSV busy
         while (
           videoEncoder.state === 'configured' &&
           videoEncoder.encodeQueueSize > maxQueueDepth &&
           !this.offlineStopRequested &&
-          !encoderFailure
+          !encoderFailure &&
+          !opfsWriteError
         ) {
           await new Promise<void>((resolve) => {
             let settled = false;
+            let timerId = 0;
             const waiter = () => {
               if (settled) return;
               settled = true;
+              if (timerId) window.clearTimeout(timerId);
               resolve();
             };
             dequeueWaiters.push(waiter);
-            yieldZeroDelayMacrotask().then(() => {
+            timerId = window.setTimeout(() => {
               if (!settled) {
                 const idx = dequeueWaiters.indexOf(waiter);
                 if (idx >= 0) dequeueWaiters.splice(idx, 1);
                 settled = true;
                 resolve();
               }
-            });
+            }, 16);
           });
         }
-        if (this.offlineStopRequested || encoderFailure) break;
+        if (this.offlineStopRequested || encoderFailure || opfsWriteError) break;
 
         const simTimeSec = i * fixedDt;
         const shouldRedrawGpuHud = canGpuCompositeHud && (i === 0 || i % hudUpdateStride === 0);
@@ -3126,6 +3201,40 @@ export class VideoExportEngine {
             : undefined,
         );
 
+        // Ensure WebGL2 drawing buffer finishes rendering before VideoFrame/drawImage reads it
+        pipelineSession.flushOfflineFrame?.(false);
+
+        if (pipelineSession.checkOfflineGlHealth && (i === 0 || i === 1 || i % 30 === 0)) {
+          const glHealth = pipelineSession.checkOfflineGlHealth();
+          if (glHealth.lost) {
+            throw new Error(
+              `WebGL bị mất ngữ cảnh GPU (Context Lost) tại frame ${i}/${totalFrames} ở ${dim.label}. Hãy thử giảm độ phân giải về 4K hoặc tắt bớt tab dùng GPU.`,
+            );
+          }
+          if (glHealth.error !== 0) {
+            lastGlErrorCode = glHealth.error;
+            if (glHealth.error === 0x0505) {
+              throw new Error(
+                `GPU hết VRAM (GL_OUT_OF_MEMORY) khi vẽ ${dim.label} tại frame ${i}/${totalFrames}. Hãy giảm về 4K hoặc hạ chất lượng đồ họa.`,
+              );
+            }
+          }
+        }
+
+        const shouldProbeMotion =
+          glHashSamples < 12 && (i === 0 || i === 2 || i === 5 || i === 10 || i === 20 || i === 35 || i % Math.max(15, Math.round(fps)) === 0);
+        if (shouldProbeMotion && pipelineSession.sampleOfflineFrameHash) {
+          const h = pipelineSession.sampleOfflineFrameHash();
+          if (h === -1) {
+            throw new Error(`WebGL mất ngữ cảnh GPU (Context Lost) khi đọc mẫu khung hình ${i}/${totalFrames} ở ${dim.label}.`);
+          }
+          if (h >= 0) {
+            glHashSamples++;
+            if (lastGlHash !== null && h !== lastGlHash) glHashChanges++;
+            lastGlHash = h;
+          }
+        }
+
         // Exact integer microsecond timestamp & drift-free duration = nextTimestamp - timestamp
         const timestampUs = Math.round((i * 1_000_000) / fps);
         const nextTimestampUs = Math.round(((i + 1) * 1_000_000) / fps);
@@ -3137,17 +3246,36 @@ export class VideoExportEngine {
           compCtx.imageSmoothingEnabled = !isOneToOne;
           compCtx.drawImage(opts.canvas, 0, 0, dim.w, dim.h);
 
-          if (this.config.includeHud && hudData) {
+          // Skip per-frame 2D HUD redraw when HUD is already GPU-composited into WebGL quad
+          if (!canGpuCompositeHud && this.config.includeHud && hudData) {
             this.drawOfflineHudOverlay(compCtx, dim.w, dim.h, hudData, codecUpper, dim.label);
+          }
+          // Sample motion hash via tiny 16×9 scratch canvas to avoid disabling GPU acceleration on compCanvas
+          if (probeCtx && (i === 0 || i === 10 || i === 25)) {
+            try {
+              probeCtx.drawImage(compCanvas, 0, 0, 16, 9);
+              const px = probeCtx.getImageData(0, 0, 16, 9).data;
+              let ch = 2166136261 >>> 0;
+              for (let k = 0; k < px.length; k += 4) {
+                ch = Math.imul(ch ^ px[k], 16777619) >>> 0;
+                ch = Math.imul(ch ^ px[k + 1], 16777619) >>> 0;
+                ch = Math.imul(ch ^ px[k + 2], 16777619) >>> 0;
+              }
+              compHashSamples++;
+              if (lastCompHash !== null && ch !== lastCompHash) compHashChanges++;
+              lastCompHash = ch;
+            } catch {
+              // Ignore readback failures
+            }
           }
           frameSource = compCanvas;
         }
 
-        if (videoEncoder.state !== 'configured' || encoderFailure) break;
-        // Direct GPU VideoFrame (zero Canvas 2D copy when canZeroCopyGpu is active)
+        if (videoEncoder.state !== 'configured' || encoderFailure || opfsWriteError) break;
         const frame = new VideoFrame(frameSource, {
           timestamp: timestampUs,
           duration: frameDurUs,
+          alpha: 'discard',
         });
         videoEncoder.encode(frame, { keyFrame: i === 0 || i % keyFrameInterval === 0 });
         frame.close();
@@ -3168,6 +3296,7 @@ export class VideoExportEngine {
         }
       }
 
+      if (opfsWriteError) throw opfsWriteError;
       if (encoderFailure) throw encoderFailure;
       if (this.offlineStopRequested) {
         throw new Error('Đã hủy quá trình kết xuất video offline.');
@@ -3206,16 +3335,37 @@ export class VideoExportEngine {
       ]).finally(() => {
         if (flushTimeoutId !== null) window.clearTimeout(flushTimeoutId);
       });
+      if (opfsWriteError) throw opfsWriteError;
       if (encoderFailure) throw encoderFailure;
       videoEncoder.removeEventListener('dequeue', notifyDequeue);
       videoEncoder.close();
       videoEncoder = null;
       this.offlineStageProgressPct = 86;
+      const tsStepTag =
+        encodedVideoChunks > 1 && Number.isFinite(minTsStepUs)
+          ? ` · tsStep=${(minTsStepUs / 1000).toFixed(1)}-${(maxTsStepUs / 1000).toFixed(1)}ms(ooo=${tsOutOfOrder},dup=${dupChunkTs})`
+          : '';
+      const avgDeltaKb = encodedDeltaChunks > 0 ? (deltaChunkBytesSum / encodedDeltaChunks / 1024).toFixed(1) : '0';
       this.logExport(
-        'info',
+        glHashSamples >= 3 && glHashChanges === 0 ? 'warn' : 'info',
         'XẢ_BỘ_ĐỆM_VIDEO',
-        `Xong video ${renderedFrames}/${totalFrames} frames (${(this.byteCount / (1024 * 1024)).toFixed(1)} MB). Sự kiện âm thanh: ${directorEvents.length} dir, ${bankSamples.length} bank, ${cues.length} cue.`,
+        `Xong video ${renderedFrames}/${totalFrames} frames · ${encodedVideoChunks} chunks (${encodedKeyFrames} key / ${encodedDeltaChunks} delta · key1=${(firstChunkBytes / 1024).toFixed(0)}KB · avgDelta=${avgDeltaKb}KB · max=${(maxChunkBytes / 1024).toFixed(0)}KB · desc=${decoderDescBytes}B · cs=${decoderColorTag})${tsStepTag} · glMotion=${glHashChanges}/${Math.max(0, glHashSamples - 1)}${compHashSamples > 1 ? ` · snapMotion=${compHashChanges}/${compHashSamples - 1}` : ''}${lastGlErrorCode ? ` · glErr=0x${lastGlErrorCode.toString(16)}` : ''} · ${(this.byteCount / (1024 * 1024)).toFixed(1)} MB. Âm thanh: ${directorEvents.length} dir, ${bankSamples.length} bank, ${cues.length} cue.`,
       );
+      if (renderedFrames >= 10 && encodedVideoChunks <= 1) {
+        throw new Error(
+          `Bộ mã hóa ${activeVideo.codecString} chỉ xuất được ${encodedVideoChunks}/${renderedFrames} khung hình ở ${dim.label}. Hãy chọn codec HEVC/VP9 hoặc giảm về 4K.`,
+        );
+      }
+      if (renderedFrames >= 15 && glHashSamples >= 3 && glHashChanges === 0) {
+        throw new Error(
+          `Khung hình WebGL bị đứng yên hoàn toàn ở ${dim.label} (0/${glHashSamples - 1} mẫu thay đổi${lastGlErrorCode ? `, glErr=0x${lastGlErrorCode.toString(16)}` : ''}). Hãy thử giảm về 4K hoặc hạ chất lượng đồ họa.`,
+        );
+      }
+      if (renderedFrames >= 26 && compHashSamples >= 2 && glHashChanges > 0 && compHashChanges === 0) {
+        throw new Error(
+          `Bản chụp Canvas 2D ở ${dim.label} bị đứng yên dù WebGL vẫn chuyển động (snapMotion=0/${compHashSamples - 1}). Hãy thử bật tăng tốc phần cứng hoặc giảm độ phân giải.`,
+        );
+      }
 
       // Ensure any real bankSamples triggered during the clip that aren't in RAM yet get decoded from cache before audio mix
       if (bankSamples.length > 0 && needsSfxMusicBank) {
@@ -3444,6 +3594,8 @@ export class VideoExportEngine {
       if (mp4Muxer && mp4Target) {
         mp4Muxer.finalize();
         if (opfsSession) {
+          await opfsWriteQueue;
+          if (opfsWriteError) throw opfsWriteError;
           await opfsSession.writable.close();
           finalizedBlob = await opfsSession.fileHandle.getFile();
           opfsSession = null;
@@ -3455,6 +3607,8 @@ export class VideoExportEngine {
       } else if (webmMuxer && webmTarget) {
         webmMuxer.finalize();
         if (opfsSession) {
+          await opfsWriteQueue;
+          if (opfsWriteError) throw opfsWriteError;
           await opfsSession.writable.close();
           finalizedBlob = await opfsSession.fileHandle.getFile();
           opfsSession = null;

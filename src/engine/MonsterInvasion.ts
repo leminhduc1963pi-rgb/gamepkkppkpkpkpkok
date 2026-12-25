@@ -1016,6 +1016,7 @@ export class MonsterInvasionManager {
               this.vfx.spawnShockwave(m.pos.x, m.pos.y, m.pos.z, m.isBoss ? 0xe11d48 : 0xf97316, 0.8, radius, 0.55);
               this.vfx.spawnGroundCrack(m.pos.x, m.pos.y, m.pos.z, radius * 0.7, m.isBoss);
               this.vfx.spawnBurst(m.pos.x, m.pos.y + 1.6, m.pos.z, 0xff5722, 24, 8.5, 1.15);
+              cb.onPlaySfx(m.isBoss ? 'dive' : 'explosion', new THREE.Vector3(m.pos.x, groundY, m.pos.z));
               cb.onPlaySfx(m.kind === 'ice_monster' ? 'frost' : 'flame', m.pos);
             }
 
