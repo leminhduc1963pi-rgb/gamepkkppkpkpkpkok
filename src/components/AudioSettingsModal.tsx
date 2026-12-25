@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Disc3, Play, RotateCcw, Search, Sliders, Sparkles, Volume2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Disc3, Play, RotateCcw, Search, Sliders, Sparkles, Volume2, X } from 'lucide-react';
 import { AudioBankAsset, AudioBankIndex } from '../engine/AudioAssetBank';
+import {
+  DEFAULT_DSP_SETTINGS,
+  DSP_MASTERING_PRESETS,
+  DspMasteringSettings,
+  DspPresetId,
+  DspTelemetrySnapshot,
+} from '../engine/AudioDspStudio';
 import { AudioHealthSnapshot } from '../engine/AudioMixer';
 import {
   AudioOutputMode,
@@ -39,6 +46,11 @@ interface AudioSettingsModalProps {
   onPreviewSkill: (sig: SkillSoundSignature) => void;
   onLoadLibraryIndex?: () => Promise<AudioBankIndex | null>;
   onPreviewAsset?: (assetId: string) => Promise<boolean>;
+  getDspSettings?: () => DspMasteringSettings | null;
+  onUpdateDspSettings?: (patch: Partial<DspMasteringSettings>) => DspMasteringSettings | null;
+  onApplyDspPreset?: (presetId: DspPresetId) => DspMasteringSettings | null;
+  getDspTelemetry?: () => DspTelemetrySnapshot | null;
+  readDspVisualizer?: (freqOut: Uint8Array<ArrayBuffer>, waveOut: Uint8Array<ArrayBuffer>) => boolean;
 }
 
 const VOLUME_CONTROLS: Array<{
@@ -140,23 +152,115 @@ export function AudioSettingsModal({
   onPreviewSkill,
   onLoadLibraryIndex,
   onPreviewAsset,
+  getDspSettings,
+  onUpdateDspSettings,
+  onApplyDspPreset,
+  getDspTelemetry,
+  readDspVisualizer,
 }: AudioSettingsModalProps) {
-  const [tab, setTab] = useState<'mixer' | 'library'>('mixer');
+  const [tab, setTab] = useState<'mixer' | 'studio' | 'library'>('mixer');
   const [bankIndex, setBankIndex] = useState<AudioBankIndex | null>(null);
   const [loadingIdx, setLoadingIdx] = useState(false);
   const [catFilter, setCatFilter] = useState<string>('KICK');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [health, setHealth] = useState<AudioHealthSnapshot | null>(null);
+  const [dspSettings, setDspSettings] = useState<DspMasteringSettings>(DEFAULT_DSP_SETTINGS);
+  const [dspTelemetry, setDspTelemetry] = useState<DspTelemetrySnapshot | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!open || !getAudioHealth) return;
-    setHealth(getAudioHealth());
+    if (!open) return;
+    if (getDspSettings) {
+      const s = getDspSettings();
+      if (s) setDspSettings(s);
+    }
+    if (getDspTelemetry) setDspTelemetry(getDspTelemetry());
+    if (getAudioHealth) setHealth(getAudioHealth());
     const id = window.setInterval(() => {
-      setHealth(getAudioHealth());
-    }, 450);
+      if (getAudioHealth) setHealth(getAudioHealth());
+      if (tab === 'studio' && getDspTelemetry) {
+        setDspTelemetry(getDspTelemetry());
+      }
+    }, tab === 'studio' ? 140 : 450);
     return () => window.clearInterval(id);
-  }, [open, getAudioHealth]);
+  }, [open, tab, getAudioHealth, getDspSettings, getDspTelemetry]);
+
+  // Real-time DAW Spectrum Analyzer + Oscilloscope (active ONLY while modal is open on Studio tab)
+  useEffect(() => {
+    if (!open || tab !== 'studio' || !readDspVisualizer) return;
+    const freqBuf = new Uint8Array(new ArrayBuffer(512));
+    const waveBuf = new Uint8Array(new ArrayBuffer(1024));
+    let rafId = 0;
+
+    const renderFrame = () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.fillStyle = '#0c0906';
+          ctx.fillRect(0, 0, w, h);
+
+          // Subtle studio grid lines
+          ctx.strokeStyle = 'rgba(200, 165, 91, 0.12)';
+          ctx.lineWidth = 1;
+          for (let y = 0.25; y < 1; y += 0.25) {
+            ctx.beginPath();
+            ctx.moveTo(0, h * y);
+            ctx.lineTo(w, h * y);
+            ctx.stroke();
+          }
+          for (let x = 0.2; x < 1; x += 0.2) {
+            ctx.beginPath();
+            ctx.moveTo(w * x, 0);
+            ctx.lineTo(w * x, h);
+            ctx.stroke();
+          }
+
+          const ok = readDspVisualizer(freqBuf, waveBuf);
+          if (ok) {
+            // Spectrum bars (log-spaced feel across first 96 bins)
+            const bars = 64;
+            const barW = w / bars;
+            for (let i = 0; i < bars; i++) {
+              const binIdx = Math.min(freqBuf.length - 1, Math.floor(Math.pow(i / bars, 1.55) * 260));
+              const v = freqBuf[binIdx] / 255;
+              const bh = Math.max(2, v * (h - 14));
+              const grad = ctx.createLinearGradient(0, h, 0, h - bh);
+              grad.addColorStop(0, 'rgba(200, 165, 91, 0.35)');
+              grad.addColorStop(0.65, 'rgba(243, 213, 138, 0.72)');
+              grad.addColorStop(1, v > 0.86 ? '#fb7185' : '#38bdf8');
+              ctx.fillStyle = grad;
+              ctx.fillRect(i * barW + 1, h - bh, Math.max(1, barW - 2), bh);
+            }
+
+            // Oscilloscope waveform trace overlay
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.88)';
+            ctx.lineWidth = 1.6;
+            const step = waveBuf.length / w;
+            for (let x = 0; x < w; x++) {
+              const sample = (waveBuf[Math.floor(x * step)] - 128) / 128;
+              const y = h * 0.5 + sample * (h * 0.36);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(203, 184, 143, 0.55)';
+            ctx.font = '11px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('Nhấn Start hoặc phát âm thanh để kích hoạt phổ DSP thời gian thực', w / 2, h / 2 + 4);
+          }
+        }
+      }
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+    rafId = window.requestAnimationFrame(renderFrame);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, tab, readDspVisualizer]);
 
   useEffect(() => {
     if (!open || bankIndex || loadingIdx || !onLoadLibraryIndex) return;
@@ -243,6 +347,16 @@ export function AudioSettingsModal({
             <Sliders className="w-3.5 h-3.5" /> Bàn Trộn 14 Bus & Đạo Diễn
           </button>
           <button
+            onClick={() => setTab('studio')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border-b-2 transition-colors ${
+              tab === 'studio'
+                ? 'border-[#f3d58a] text-[#f3d58a]'
+                : 'border-transparent text-[#a89774] hover:text-[#efe6cf]'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" /> DAW Studio DSP
+          </button>
+          <button
             onClick={() => setTab('library')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border-b-2 transition-colors ${
               tab === 'library'
@@ -254,7 +368,199 @@ export function AudioSettingsModal({
           </button>
         </div>
 
-        {tab === 'mixer' ? (
+        {tab === 'studio' ? (
+          <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+            {/* Live Spectrum Analyzer & Oscilloscope */}
+            <div className="rounded-lg border border-[#c8a55b]/45 bg-[#0f0b07] p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#f3d58a]">
+                  <Activity className="w-3.5 h-3.5 text-sky-300" />
+                  <span>Phổ Tần Số & Sóng Âm Mastering (Thời Gian Thực)</span>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                    dspTelemetry?.engineMode === 'worklet'
+                      ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-300'
+                      : 'bg-sky-950/60 border-sky-400/50 text-sky-300'
+                  }`}
+                >
+                  {dspTelemetry?.engineMode === 'worklet' ? 'AudioWorklet Thread' : 'Native WebAudio DSP'}
+                </span>
+              </div>
+
+              <canvas
+                ref={canvasRef}
+                width={680}
+                height={128}
+                className="w-full h-[128px] rounded-md border border-[#8a7243]/35 bg-[#0c0906]"
+              />
+
+              {/* Live Telemetry Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-mono-tabular">
+                <div className="rounded border border-[#8a7243]/30 bg-[#18120c] px-2.5 py-1.5">
+                  <div className="text-[#a89774]">True-Peak</div>
+                  <div className="text-xs font-bold text-[#f3d58a]">
+                    {dspTelemetry ? `${dspTelemetry.truePeakDb.toFixed(1)} dBFS` : '--'}
+                  </div>
+                </div>
+                <div className="rounded border border-[#8a7243]/30 bg-[#18120c] px-2.5 py-1.5">
+                  <div className="text-[#a89774]">Loudness</div>
+                  <div className="text-xs font-bold text-sky-300">
+                    {dspTelemetry ? `${dspTelemetry.rmsLufs.toFixed(1)} LUFS` : '--'}
+                  </div>
+                </div>
+                <div className="rounded border border-[#8a7243]/30 bg-[#18120c] px-2.5 py-1.5">
+                  <div className="text-[#a89774]">Pha Stereo</div>
+                  <div
+                    className={`text-xs font-bold ${
+                      (dspTelemetry?.stereoCorrelation ?? 1) < 0 ? 'text-rose-300' : 'text-emerald-300'
+                    }`}
+                  >
+                    {dspTelemetry ? `${dspTelemetry.stereoCorrelation >= 0 ? '+' : ''}${dspTelemetry.stereoCorrelation.toFixed(2)}` : '+1.00'}
+                  </div>
+                </div>
+                <div className="rounded border border-[#8a7243]/30 bg-[#18120c] px-2.5 py-1.5">
+                  <div className="text-[#a89774]">Nén Đỉnh (GR)</div>
+                  <div className="text-xs font-bold text-amber-300">
+                    {dspTelemetry ? `-${dspTelemetry.gainReductionDb.toFixed(1)} dB` : '0.0 dB'}
+                  </div>
+                </div>
+                <div className="rounded border border-[#8a7243]/30 bg-[#18120c] px-2.5 py-1.5">
+                  <div className="text-[#a89774]">AGC / Thoại</div>
+                  <div className="text-xs font-bold text-[#efe6cf]">
+                    {dspTelemetry
+                      ? `${dspTelemetry.agcGainDb >= 0 ? '+' : ''}${dspTelemetry.agcGainDb.toFixed(1)} / ${dspTelemetry.speechCarveDb.toFixed(1)}dB`
+                      : '0.0 / 0.0dB'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Stereo L/R Peak Bars */}
+              <div className="space-y-1">
+                {(['L', 'R'] as const).map((ch) => {
+                  const db = ch === 'L' ? (dspTelemetry?.leftPeakDb ?? -60) : (dspTelemetry?.rightPeakDb ?? -60);
+                  const pct = Math.max(0, Math.min(100, ((db + 48) / 48) * 100));
+                  return (
+                    <div key={ch} className="flex items-center gap-2 text-[10px] font-mono-tabular">
+                      <span className="w-3 text-[#cbb88f]">{ch}</span>
+                      <div className="flex-1 h-2 rounded-full bg-[#1a140d] border border-[#8a7243]/30 overflow-hidden">
+                        <div
+                          className="h-full transition-all duration-75"
+                          style={{
+                            width: `${pct}%`,
+                            background:
+                              pct > 92
+                                ? 'linear-gradient(90deg, #f59e0b, #fb7185)'
+                                : 'linear-gradient(90deg, #22c55e, #f3d58a)',
+                          }}
+                        />
+                      </div>
+                      <span className="w-12 text-right text-[#cbb88f]">{db.toFixed(1)} dB</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 5 Mastering Presets */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#f3d58a]">5 Cấu Hình Mastering Chuyên Nghiệp (1 Chạm)</div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {DSP_MASTERING_PRESETS.map((p) => {
+                  const active = dspSettings.presetId === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        const next = onApplyDspPreset?.(p.id);
+                        if (next) setDspSettings(next);
+                      }}
+                      className={`p-2 rounded-md border text-left transition-colors ${
+                        active
+                          ? 'border-[#f3d58a] bg-[#2e2314] text-[#f3d58a]'
+                          : 'border-[#8a7243]/40 bg-[#1a140d] text-[#cbb88f] hover:bg-[#251d13]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold leading-tight">{p.name}</div>
+                      <div className="text-[9px] opacity-80 mt-0.5 leading-snug">{p.shortDesc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3-Band Series Mastering EQ + M/S Imaging + Exciter + Warmth */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[#8a7243]/45 bg-[#1a140d]/85 p-3.5">
+              {(
+                [
+                  { key: 'lowBandDb', label: 'Band Trầm LOW (<105 Hz)', min: -6, max: 6, step: 0.2, unit: 'dB' },
+                  { key: 'midBandDb', label: 'Band Trung MID (1.45k Hz)', min: -6, max: 6, step: 0.2, unit: 'dB' },
+                  { key: 'highBandDb', label: 'Band Cao HIGH (>4.6k Hz)', min: -6, max: 6, step: 0.2, unit: 'dB' },
+                  { key: 'stereoWidthPct', label: 'Độ Rộng Stereo M/S', min: 0, max: 150, step: 1, unit: '%' },
+                  { key: 'subExciterPct', label: 'Sub-Bass Focus (58 Hz)', min: 0, max: 100, step: 1, unit: '%' },
+                  { key: 'tapeWarmthDrive', label: 'Analog Tape Warmth', min: 0, max: 100, step: 1, unit: '%' },
+                ] as const
+              ).map((ctrl) => {
+                const val = dspSettings[ctrl.key];
+                return (
+                  <label key={ctrl.key} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#efe6cf] font-semibold">{ctrl.label}</span>
+                      <span className="font-mono-tabular text-[#f3d58a]">
+                        {ctrl.unit === 'dB' && val > 0 ? `+${val.toFixed(1)}` : ctrl.unit === 'dB' ? val.toFixed(1) : Math.round(val)}{' '}
+                        {ctrl.unit}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={ctrl.min}
+                      max={ctrl.max}
+                      step={ctrl.step}
+                      value={val}
+                      onChange={(e) => {
+                        const num = parseFloat(e.target.value);
+                        const next = onUpdateDspSettings?.({ [ctrl.key]: num });
+                        setDspSettings(next ?? { ...dspSettings, [ctrl.key]: num });
+                      }}
+                      className="w-full accent-[#f3d58a]"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            {/* 4 Background DSP Feature Toggles */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(
+                [
+                  { key: 'multibandEnabled', label: 'EQ 3-Band & Clarity' },
+                  { key: 'workletEnabled', label: 'AudioWorklet Thread' },
+                  { key: 'lufsStabilizer', label: 'Ổn Định -14 LUFS' },
+                  { key: 'dynamicSpeechEq', label: 'EQ Ưu Tiên Thoại' },
+                ] as const
+              ).map((t) => {
+                const on = dspSettings[t.key];
+                return (
+                  <button
+                    key={t.key}
+                    onClick={() => {
+                      const nextVal = !on;
+                      const next = onUpdateDspSettings?.({ [t.key]: nextVal });
+                      setDspSettings(next ?? { ...dspSettings, [t.key]: nextVal });
+                    }}
+                    className={`px-3 py-2 rounded-md border text-[11px] font-bold transition-colors ${
+                      on
+                        ? 'border-emerald-400/60 bg-emerald-950/50 text-emerald-200'
+                        : 'border-[#8a7243]/40 bg-[#1a140d] text-[#9b8d72]'
+                    }`}
+                  >
+                    {t.label}: {on ? 'BẬT' : 'TẮT'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : tab === 'mixer' ? (
           <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
             {/* 12-Signature Skill Audio Director Soundboard */}
             <div className="space-y-2 rounded-lg border border-[#8a7243]/50 bg-[#1a140d]/85 p-3">

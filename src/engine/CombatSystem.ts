@@ -203,7 +203,14 @@ export interface CombatCallbacks {
     caster: FighterRuntime,
     event: WeaponAudioEvent,
     worldPos: THREE.Vector3,
-    opts?: { comboStep?: number; swingSpeed?: number; material?: TargetImpactMaterial; impactForce?: number },
+    opts?: {
+      comboStep?: number;
+      swingSpeed?: number;
+      material?: TargetImpactMaterial;
+      impactForce?: number;
+      priority?: number;
+      bypassCulling?: boolean;
+    },
   ) => void;
   onFighterKill?: (killer: FighterRuntime, victimName: string, victimTeam: FactionTeam) => void;
   onFighterBanter?: (fighter: FighterRuntime, trigger: 'engage' | 'cast' | 'hit' | 'kill' | 'berserk' | 'ultimate') => void;
@@ -638,6 +645,15 @@ export class CombatSystem {
     });
     if (moveId === 'dash_slash' || moveId === 'teleport_strike') {
       this.callbacks.onPlaySfx('teleport', f.pos);
+    } else if (
+      moveId === 'ground_slam' ||
+      moveId === 'dive_attack' ||
+      moveId === 'head_stomp' ||
+      moveId === 'jump_attack' ||
+      moveId === 'ultimate_movement_combo'
+    ) {
+      this.callbacks.onPlaySfx('pillar', f.pos);
+      this.callbacks.onPlaySfx('explosion', f.pos);
     }
     return true;
   }
@@ -886,12 +902,16 @@ export class CombatSystem {
         } else if (target.isBoss) {
           this.callbacks.onWeaponAudio?.(f, isCrit ? 'critical_hit' : 'armor_hit', this._hitZonePos, {
             material: 'stone',
-            impactForce: forceRatio,
+            impactForce: Math.min(1.25, Math.max(1.08, forceRatio * 1.1)),
+            priority: f.isPlayer ? 10 : 8,
+            bypassCulling: f.isPlayer,
           });
         } else {
           this.callbacks.onWeaponAudio?.(f, isCrit ? 'critical_hit' : 'sword_slash_hit', this._hitZonePos, {
             material: 'armor',
-            impactForce: forceRatio,
+            impactForce: Math.min(1.18, Math.max(0.95, forceRatio)),
+            priority: f.isPlayer ? 9 : 7,
+            bypassCulling: f.isPlayer,
           });
         }
 
@@ -1435,7 +1455,9 @@ export class CombatSystem {
             this._hitZonePos,
             {
               material: target.isBoss ? 'stone' : 'armor',
-              impactForce: THREE.MathUtils.clamp(skill.damageMultiplier * 0.55, 0.75, 1.55),
+              impactForce: THREE.MathUtils.clamp(skill.damageMultiplier * 0.55, target.isBoss ? 1.05 : 0.92, 1.25),
+              priority: target.isBoss && caster.isPlayer ? 10 : caster.isPlayer ? 9 : 7,
+              bypassCulling: caster.isPlayer,
             },
           );
         }

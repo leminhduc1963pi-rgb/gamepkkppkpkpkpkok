@@ -1,8 +1,10 @@
 {
-  "verifiedAt": "2026-12-19T21:10:18.245Z",
+  "verifiedAt": "2026-12-25T08:06:30.981Z",
   "allChecksPassed": true,
-  "totalLines": 21500,
-  "uniqueTexts": 21500,
+  "totalLines": 43000,
+  "viEditionLines": 21500,
+  "enEditionLines": 21500,
+  "uniqueTexts": 43000,
   "duplicateTexts": 0,
   "duplicateIds": 0,
   "invalidFields": 0,
@@ -10,18 +12,19 @@
   "maleVoices": 28,
   "femaleVoices": 22,
   "conversationChains": 300,
+  "conversationChainsEn": 300,
   "languages": {
     "vi": 17200,
-    "en": 4300
+    "en": 25800
   },
   "profanityCounts": {
-    "0": 13888,
-    "1": 2520,
-    "2": 2443,
-    "3": 2649
+    "0": 31883,
+    "1": 4103,
+    "2": 4011,
+    "3": 3003
   },
   "catFailures": [],
-  "stressTestMs": 7.98,
+  "stressTestMs": 85.61,
   "testResults": [
     {
       "id": "TEST 01",
@@ -29,10 +32,10 @@
       "units": 2,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 25,
-      "femaleHits": 15,
-      "profanityPct": 38,
-      "selectLatencyMs": 0.09,
+      "maleHits": 24,
+      "femaleHits": 16,
+      "profanityPct": 25,
+      "selectLatencyMs": 0.1,
       "pass": true
     },
     {
@@ -41,10 +44,10 @@
       "units": 10,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 19,
-      "femaleHits": 21,
-      "profanityPct": 23,
-      "selectLatencyMs": 0.06,
+      "maleHits": 23,
+      "femaleHits": 17,
+      "profanityPct": 13,
+      "selectLatencyMs": 0.07,
       "pass": true
     },
     {
@@ -53,10 +56,10 @@
       "units": 50,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 27,
-      "femaleHits": 13,
-      "profanityPct": 38,
-      "selectLatencyMs": 0.04,
+      "maleHits": 23,
+      "femaleHits": 17,
+      "profanityPct": 18,
+      "selectLatencyMs": 0.06,
       "pass": true
     },
     {
@@ -65,10 +68,10 @@
       "units": 100,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 30,
-      "femaleHits": 10,
-      "profanityPct": 23,
-      "selectLatencyMs": 0.04,
+      "maleHits": 25,
+      "femaleHits": 15,
+      "profanityPct": 20,
+      "selectLatencyMs": 0.21,
       "pass": true
     },
     {
@@ -77,10 +80,10 @@
       "units": 300,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 21,
-      "femaleHits": 19,
+      "maleHits": 25,
+      "femaleHits": 15,
       "profanityPct": 20,
-      "selectLatencyMs": 0.05,
+      "selectLatencyMs": 0.15,
       "pass": true
     },
     {
@@ -91,8 +94,8 @@
       "dupes": 0,
       "maleHits": 22,
       "femaleHits": 18,
-      "profanityPct": 23,
-      "selectLatencyMs": 0.05,
+      "profanityPct": 25,
+      "selectLatencyMs": 0.07,
       "pass": true
     },
     {
@@ -101,10 +104,10 @@
       "units": 1000,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 26,
-      "femaleHits": 14,
-      "profanityPct": 33,
-      "selectLatencyMs": 0.04,
+      "maleHits": 23,
+      "femaleHits": 17,
+      "profanityPct": 25,
+      "selectLatencyMs": 0.07,
       "pass": true
     },
     {
@@ -113,10 +116,10 @@
       "units": 100,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 26,
-      "femaleHits": 14,
-      "profanityPct": 18,
-      "selectLatencyMs": 0.03,
+      "maleHits": 27,
+      "femaleHits": 13,
+      "profanityPct": 15,
+      "selectLatencyMs": 0.06,
       "pass": true
     },
     {
@@ -125,10 +128,10 @@
       "units": 60,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 19,
-      "femaleHits": 21,
-      "profanityPct": 10,
-      "selectLatencyMs": 0.04,
+      "maleHits": 26,
+      "femaleHits": 14,
+      "profanityPct": 5,
+      "selectLatencyMs": 0.19,
       "pass": true
     },
     {
@@ -137,10 +140,10 @@
       "units": 40,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 29,
-      "femaleHits": 11,
-      "profanityPct": 28,
-      "selectLatencyMs": 0.11,
+      "maleHits": 28,
+      "femaleHits": 12,
+      "profanityPct": 15,
+      "selectLatencyMs": 0.33,
       "pass": true
     },
     {
@@ -149,10 +152,10 @@
       "units": 200,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 29,
-      "femaleHits": 11,
-      "profanityPct": 15,
-      "selectLatencyMs": 0.04,
+      "maleHits": 30,
+      "femaleHits": 10,
+      "profanityPct": 10,
+      "selectLatencyMs": 1.05,
       "pass": true
     },
     {
@@ -161,10 +164,10 @@
       "units": 80,
       "picked": 40,
       "dupes": 0,
-      "maleHits": 20,
-      "femaleHits": 20,
-      "profanityPct": 20,
-      "selectLatencyMs": 0.04,
+      "maleHits": 21,
+      "femaleHits": 19,
+      "profanityPct": 25,
+      "selectLatencyMs": 0.07,
       "pass": true
     }
   ]

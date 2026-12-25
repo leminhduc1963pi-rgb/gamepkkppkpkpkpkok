@@ -29,6 +29,10 @@ const TARGET_COUNTS = {
 const manifest = JSON.parse(fs.readFileSync(path.join(DIALOGUE_DIR, 'dialogue_manifest.json'), 'utf8'));
 const voices = JSON.parse(fs.readFileSync(path.join(DIALOGUE_DIR, 'voice_profiles.json'), 'utf8'));
 const conversations = JSON.parse(fs.readFileSync(path.join(DIALOGUE_DIR, 'conversations.json'), 'utf8'));
+const conversationsEnPath = path.join(DIALOGUE_DIR, 'conversations_en.json');
+const conversationsEn = fs.existsSync(conversationsEnPath)
+  ? JSON.parse(fs.readFileSync(conversationsEnPath, 'utf8'))
+  : [];
 
 const validVoiceIds = new Set(voices.map((v) => v.voiceId));
 const seenText = new Set();
@@ -37,45 +41,51 @@ let duplicateTexts = 0;
 let duplicateIds = 0;
 let invalidFields = 0;
 let totalLines = 0;
+let viEditionLines = 0;
+let enEditionLines = 0;
 const catFailures = [];
 const allLines = [];
 
-for (const [catId, minTarget] of Object.entries(TARGET_COUNTS)) {
-  const fp = path.join(DIALOGUE_DIR, 'categories', `${catId}.json`);
-  if (!fs.existsSync(fp)) {
-    catFailures.push(`Missing file: ${catId}.json`);
-    continue;
-  }
-  const arr = JSON.parse(fs.readFileSync(fp, 'utf8'));
-  if (arr.length < minTarget) {
-    catFailures.push(`${catId}: ${arr.length} < ${minTarget}`);
-  }
-  for (const row of arr) {
-    totalLines++;
-    if (seenIds.has(row.id)) duplicateIds++;
-    seenIds.add(row.id);
-
-    const norm = String(row.text || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    if (seenText.has(norm)) duplicateTexts++;
-    seenText.add(norm);
-
-    if (
-      !row.id ||
-      !row.text ||
-      !row.subtitle ||
-      !validVoiceIds.has(row.voiceId) ||
-      (row.gender !== 'male' && row.gender !== 'female') ||
-      (row.language !== 'vi' && row.language !== 'en') ||
-      typeof row.profanityLevel !== 'number' ||
-      row.profanityLevel < 0 ||
-      row.profanityLevel > 3 ||
-      !row.triggerEvent ||
-      !row.emotion ||
-      !row.audioAsset
-    ) {
-      invalidFields++;
+for (const subDir of ['categories', 'categories_en']) {
+  for (const [catId, minTarget] of Object.entries(TARGET_COUNTS)) {
+    const fp = path.join(DIALOGUE_DIR, subDir, `${catId}.json`);
+    if (!fs.existsSync(fp)) {
+      catFailures.push(`Missing file: ${subDir}/${catId}.json`);
+      continue;
     }
-    allLines.push(row);
+    const arr = JSON.parse(fs.readFileSync(fp, 'utf8'));
+    if (arr.length < minTarget) {
+      catFailures.push(`${subDir}/${catId}: ${arr.length} < ${minTarget}`);
+    }
+    for (const row of arr) {
+      totalLines++;
+      if (subDir === 'categories') viEditionLines++;
+      else enEditionLines++;
+      if (seenIds.has(row.id)) duplicateIds++;
+      seenIds.add(row.id);
+
+      const norm = String(row.text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (seenText.has(norm)) duplicateTexts++;
+      seenText.add(norm);
+
+      if (
+        !row.id ||
+        !row.text ||
+        !row.subtitle ||
+        !validVoiceIds.has(row.voiceId) ||
+        (row.gender !== 'male' && row.gender !== 'female') ||
+        (row.language !== 'vi' && row.language !== 'en') ||
+        typeof row.profanityLevel !== 'number' ||
+        row.profanityLevel < 0 ||
+        row.profanityLevel > 3 ||
+        !row.triggerEvent ||
+        !row.emotion ||
+        !row.audioAsset
+      ) {
+        invalidFields++;
+      }
+      allLines.push(row);
+    }
   }
 }
 
@@ -160,7 +170,9 @@ const totalMs = Number((performance.now() - t0).toFixed(2));
 const report = {
   verifiedAt: new Date().toISOString(),
   allChecksPassed:
-    totalLines >= 20000 &&
+    totalLines >= 43000 &&
+    viEditionLines >= 21500 &&
+    enEditionLines >= 21500 &&
     catFailures.length === 0 &&
     duplicateTexts === 0 &&
     duplicateIds === 0 &&
@@ -169,8 +181,11 @@ const report = {
     maleVoices >= 20 &&
     femaleVoices >= 20 &&
     conversations.length >= 200 &&
+    conversationsEn.length >= 200 &&
     testResults.every((t) => t.pass),
   totalLines,
+  viEditionLines,
+  enEditionLines,
   uniqueTexts: seenText.size,
   duplicateTexts,
   duplicateIds,
@@ -179,6 +194,7 @@ const report = {
   maleVoices,
   femaleVoices,
   conversationChains: conversations.length,
+  conversationChainsEn: conversationsEn.length,
   languages: manifest.languages,
   profanityCounts: manifest.profanityCounts,
   catFailures,

@@ -1,39 +1,39 @@
 {
-  "version": "2.0.0",
-  "generatedAt": "2026-12-19T21:10:17.515Z",
-  "totalLines": 21500,
-  "uniqueTexts": 21500,
+  "version": "3.0.0",
+  "generatedAt": "2026-12-25T08:05:01.499Z",
+  "totalLines": 43000,
+  "uniqueTexts": 43000,
   "languages": {
     "vi": 17200,
-    "en": 4300
+    "en": 25800
   },
   "genders": {
-    "male": 12900,
-    "female": 8600
+    "male": 25800,
+    "female": 17200
   },
   "voiceProfilesCount": 50,
   "maleVoicesCount": 28,
   "femaleVoicesCount": 22,
   "conversationChainsCount": 300,
   "emotionCounts": {
-    "defiant": 2880,
-    "sarcastic": 1680,
-    "confident": 2632,
-    "rage": 2327,
-    "anger": 3107,
-    "panic": 1518,
-    "hatred": 768,
-    "teasing": 1508,
-    "excited": 3040,
-    "despair": 823,
-    "celebration": 1003,
-    "pain": 214
+    "defiant": 5717,
+    "sarcastic": 3482,
+    "confident": 5209,
+    "rage": 4638,
+    "anger": 6262,
+    "panic": 3058,
+    "hatred": 1497,
+    "teasing": 2970,
+    "excited": 6153,
+    "despair": 1642,
+    "celebration": 1961,
+    "pain": 411
   },
   "profanityCounts": {
-    "0": 13888,
-    "1": 2520,
-    "2": 2443,
-    "3": 2649
+    "0": 31883,
+    "1": 4103,
+    "2": 4011,
+    "3": 3003
   },
   "categories": [
     {
@@ -337,6 +337,347 @@
       "femaleCount": 400,
       "sizeBytes": 858768,
       "sha256": "9683c36764848113",
+      "events": [
+        "BOSS_SPAWN",
+        "BOSS_RAGE",
+        "SIEGE_GATE_BREAK",
+        "MASS_BATTLE_CHAOS",
+        "VICTORY"
+      ],
+      "priority": 2
+    }
+  ],
+  "viEditionLines": 21500,
+  "enEditionLines": 21500,
+  "enConversationChainsCount": 300,
+  "baseEmotionCounts": {
+    "defiant": 2880,
+    "sarcastic": 1680,
+    "confident": 2632,
+    "rage": 2327,
+    "anger": 3107,
+    "panic": 1518,
+    "hatred": 768,
+    "teasing": 1508,
+    "excited": 3040,
+    "despair": 823,
+    "celebration": 1003,
+    "pain": 214
+  },
+  "baseProfanityCounts": {
+    "0": 13888,
+    "1": 2520,
+    "2": 2443,
+    "3": 2649
+  },
+  "enProfanityCounts": {
+    "0": 17995,
+    "1": 1583,
+    "2": 1568,
+    "3": 354
+  },
+  "enCategories": [
+    {
+      "id": "taunt_insult",
+      "labelEn": "Taunts & Trash Talk",
+      "file": "/DIALOGUE/categories_en/taunt_insult.json",
+      "targetCount": 2000,
+      "actualCount": 2000,
+      "viCount": 0,
+      "enCount": 2000,
+      "maleCount": 1200,
+      "femaleCount": 800,
+      "sizeBytes": 1484897,
+      "sha256": "652a825cf7ba0ab7",
+      "events": [
+        "PLAYER_SEE_ENEMY",
+        "PLAYER_ATTACK_START",
+        "ALLY_ARGUMENT"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "chase_flee",
+      "labelEn": "Chase & Escape",
+      "file": "/DIALOGUE/categories_en/chase_flee.json",
+      "targetCount": 1500,
+      "actualCount": 1500,
+      "viCount": 0,
+      "enCount": 1500,
+      "maleCount": 900,
+      "femaleCount": 600,
+      "sizeBytes": 1118350,
+      "sha256": "9b83b4b3cbb305ba",
+      "events": [
+        "PLAYER_START_CHASE",
+        "PLAYER_TARGET_ESCAPES",
+        "PLAYER_CATCH_TARGET",
+        "PLAYER_LOW_HEALTH"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "mass_brawl",
+      "labelEn": "Mass Battle Chaos",
+      "file": "/DIALOGUE/categories_en/mass_brawl.json",
+      "targetCount": 2000,
+      "actualCount": 2000,
+      "viCount": 0,
+      "enCount": 2000,
+      "maleCount": 1200,
+      "femaleCount": 800,
+      "sizeBytes": 1502058,
+      "sha256": "c690fe63f3ef60f0",
+      "events": [
+        "MASS_BATTLE_START",
+        "MASS_BATTLE_CHAOS",
+        "ARMY_CHARGE"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "boss_fight",
+      "labelEn": "Boss Raid & Slaying",
+      "file": "/DIALOGUE/categories_en/boss_fight.json",
+      "targetCount": 2000,
+      "actualCount": 2000,
+      "viCount": 0,
+      "enCount": 2000,
+      "maleCount": 1200,
+      "femaleCount": 800,
+      "sizeBytes": 1478365,
+      "sha256": "facb09d423a15d4c",
+      "events": [
+        "BOSS_SPAWN",
+        "BOSS_ROAR",
+        "BOSS_ATTACK",
+        "BOSS_RAGE",
+        "BOSS_LOW_HEALTH",
+        "BOSS_DEFEATED"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "ally_call",
+      "labelEn": "Team Callouts & Rescue",
+      "file": "/DIALOGUE/categories_en/ally_call.json",
+      "targetCount": 1500,
+      "actualCount": 1500,
+      "viCount": 0,
+      "enCount": 1500,
+      "maleCount": 900,
+      "femaleCount": 600,
+      "sizeBytes": 1101653,
+      "sha256": "75f32a7365eb3f75",
+      "events": [
+        "ALLY_CALL_HELP",
+        "ALLY_RESCUE",
+        "ALLY_ABANDONED"
+      ],
+      "priority": 1
+    },
+    {
+      "id": "revenge_provoke",
+      "labelEn": "Revenge & Grudges",
+      "file": "/DIALOGUE/categories_en/revenge_provoke.json",
+      "targetCount": 1500,
+      "actualCount": 1500,
+      "viCount": 0,
+      "enCount": 1500,
+      "maleCount": 900,
+      "femaleCount": 600,
+      "sizeBytes": 1140267,
+      "sha256": "3ae7116875924c9b",
+      "events": [
+        "PLAYER_SEE_ENEMY",
+        "ALLY_ARGUMENT",
+        "PLAYER_KILL_ENEMY"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "hurt_pain",
+      "labelEn": "Hit Reactions & Pain",
+      "file": "/DIALOGUE/categories_en/hurt_pain.json",
+      "targetCount": 1200,
+      "actualCount": 1200,
+      "viCount": 0,
+      "enCount": 1200,
+      "maleCount": 720,
+      "femaleCount": 480,
+      "sizeBytes": 889040,
+      "sha256": "d0cd709fd21ebb13",
+      "events": [
+        "PLAYER_GET_HIT",
+        "PLAYER_LOW_HEALTH"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "death_revive",
+      "labelEn": "Death, Defeat & Revive",
+      "file": "/DIALOGUE/categories_en/death_revive.json",
+      "targetCount": 800,
+      "actualCount": 800,
+      "viCount": 0,
+      "enCount": 800,
+      "maleCount": 480,
+      "femaleCount": 320,
+      "sizeBytes": 592048,
+      "sha256": "ce07bf685e316026",
+      "events": [
+        "PLAYER_DEATH",
+        "PLAYER_REVIVE",
+        "DEFEAT"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "kill_steal",
+      "labelEn": "Kill Steal & Credit Wars",
+      "file": "/DIALOGUE/categories_en/kill_steal.json",
+      "targetCount": 1000,
+      "actualCount": 1000,
+      "viCount": 0,
+      "enCount": 1000,
+      "maleCount": 600,
+      "femaleCount": 400,
+      "sizeBytes": 752318,
+      "sha256": "c334be8671e30349",
+      "events": [
+        "ALLY_STEAL_KILL",
+        "PLAYER_KILL_ENEMY",
+        "ALLY_ARGUMENT"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "skills_ultimate",
+      "labelEn": "Skills & Ultimates",
+      "file": "/DIALOGUE/categories_en/skills_ultimate.json",
+      "targetCount": 1200,
+      "actualCount": 1200,
+      "viCount": 0,
+      "enCount": 1200,
+      "maleCount": 720,
+      "femaleCount": 480,
+      "sizeBytes": 909109,
+      "sha256": "0f5b371e536ee232",
+      "events": [
+        "PLAYER_ATTACK_START",
+        "PLAYER_SPIN_ATTACK",
+        "PLAYER_ATTACK_HIT"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "fly_jump_dash",
+      "labelEn": "Aerial, Jump & Dash",
+      "file": "/DIALOGUE/categories_en/fly_jump_dash.json",
+      "targetCount": 1000,
+      "actualCount": 1000,
+      "viCount": 0,
+      "enCount": 1000,
+      "maleCount": 600,
+      "femaleCount": 400,
+      "sizeBytes": 749012,
+      "sha256": "3afaede30bce658f",
+      "events": [
+        "PLAYER_JUMP",
+        "PLAYER_FLY",
+        "PLAYER_DASH",
+        "PLAYER_DODGE"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "siege_war",
+      "labelEn": "Siege & Fortress War",
+      "file": "/DIALOGUE/categories_en/siege_war.json",
+      "targetCount": 1000,
+      "actualCount": 1000,
+      "viCount": 0,
+      "enCount": 1000,
+      "maleCount": 600,
+      "femaleCount": 400,
+      "sizeBytes": 750009,
+      "sha256": "1086675aca28110b",
+      "events": [
+        "SIEGE_GATE_BREAK",
+        "ARMY_CHARGE",
+        "MASS_BATTLE_START"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "victory_celebrate",
+      "labelEn": "Victory & Celebration",
+      "file": "/DIALOGUE/categories_en/victory_celebrate.json",
+      "targetCount": 800,
+      "actualCount": 800,
+      "viCount": 0,
+      "enCount": 800,
+      "maleCount": 480,
+      "femaleCount": 320,
+      "sizeBytes": 601856,
+      "sha256": "1d6f34af04bf2437",
+      "events": [
+        "VICTORY",
+        "BOSS_DEFEATED"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "comedy_roast",
+      "labelEn": "Comedy & Roasts",
+      "file": "/DIALOGUE/categories_en/comedy_roast.json",
+      "targetCount": 1500,
+      "actualCount": 1500,
+      "viCount": 0,
+      "enCount": 1500,
+      "maleCount": 900,
+      "femaleCount": 600,
+      "sizeBytes": 1135277,
+      "sha256": "2363982cd8f896ca",
+      "events": [
+        "PLAYER_ATTACK_MISS",
+        "PLAYER_DODGE",
+        "ALLY_ARGUMENT"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "free_banter",
+      "labelEn": "Free Battlefield Banter",
+      "file": "/DIALOGUE/categories_en/free_banter.json",
+      "targetCount": 1500,
+      "actualCount": 1500,
+      "viCount": 0,
+      "enCount": 1500,
+      "maleCount": 900,
+      "femaleCount": 600,
+      "sizeBytes": 1112140,
+      "sha256": "b0c517fe4f1ab736",
+      "events": [
+        "PLAYER_SEE_ENEMY",
+        "ALLY_CALL_HELP",
+        "ALLY_ARGUMENT",
+        "MASS_BATTLE_START"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "special_situation",
+      "labelEn": "Special Climax Commentary",
+      "file": "/DIALOGUE/categories_en/special_situation.json",
+      "targetCount": 1000,
+      "actualCount": 1000,
+      "viCount": 0,
+      "enCount": 1000,
+      "maleCount": 600,
+      "femaleCount": 400,
+      "sizeBytes": 771762,
+      "sha256": "a4b25b352b98809f",
       "events": [
         "BOSS_SPAWN",
         "BOSS_RAGE",

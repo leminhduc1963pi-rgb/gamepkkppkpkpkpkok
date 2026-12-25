@@ -1234,6 +1234,8 @@ export class EnemyManager {
           this.vfx.spawnAfterimage(e.pos.x, e.pos.y, e.pos.z, e.yaw, 0xe11d48);
           const roarPos = e.bossRig ? e.bossRig.getHeadWorldPos(new THREE.Vector3()) : e.pos;
           cb.onBossAudio?.('charge', e.kind, true, roarPos);
+          cb.onPlaySfx('pillar', e.pos);
+          cb.onPlaySfx('explosion', e.pos);
         }
       } else if (e.state === 'chase') {
         let yawDelta = 0;
@@ -1277,6 +1279,7 @@ export class EnemyManager {
             e.velY = Math.max(e.velY ?? 0, 12.0);
           }
           this.vfx.spawnShockwave(e.pos.x, e.pos.y + 0.8, e.pos.z, 0xf59e0b, 1.0, 10, 0.36);
+          cb.onPlaySfx('pillar', e.pos);
         } else {
 
         // Archetype-based Flight Toggle without pointless sudden drops
@@ -1286,6 +1289,8 @@ export class EnemyManager {
             e.isFlying = true;
             e.velY = Math.max(e.velY ?? 0, 14.0);
             this.vfx.spawnShockwave(e.pos.x, e.pos.y + 1, e.pos.z, 0x38bdf8, 0.8, 8.5, 0.4);
+            cb.onPlaySfx('pillar', e.pos);
+            cb.onPlaySfx('explosion', e.pos);
           } else if (!shouldFly && e.isFlying && targetAirborneHeight < 2.0 && distToPlayer < 14 && (e.hitFlash > 0 || Math.random() < 0.25 * dt)) {
             e.isFlying = false;
           }
@@ -1360,6 +1365,8 @@ export class EnemyManager {
               chosen.kind === 'blood_frenzy_roar'
             ) {
               this.vfx.spawnTelegraph(e.pos.x, e.pos.y, e.pos.z, chosen.radius, e.stateTimer, chosen.colorHex);
+              cb.onPlaySfx('pillar', e.pos);
+              cb.onPlaySfx('explosion', e.pos);
             } else if (
               chosen.kind === 'lightning' ||
               chosen.kind === 'chaos_meteor' ||
@@ -1426,6 +1433,8 @@ export class EnemyManager {
             e.vel.z += dirZ * 16;
             e.bossAnimState = 'takeoff';
             this.vfx.spawnShockwave(e.pos.x, e.pos.y, e.pos.z, 0xf59e0b, 1.0, 9.5, 0.45);
+            cb.onPlaySfx('pillar', e.pos);
+            cb.onPlaySfx('explosion', e.pos);
           }
         }
         }

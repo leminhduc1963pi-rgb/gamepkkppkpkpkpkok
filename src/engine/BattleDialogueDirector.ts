@@ -2,6 +2,7 @@ import { AudioDirector } from './AudioDirector';
 import { AudioBusName } from './AudioTypes';
 
 export type DialogueLanguage = 'vi' | 'en';
+export type DialogueLanguageMode = 'vi' | 'en' | 'both';
 export type DialogueGender = 'male' | 'female';
 export type DialogueIntensityState =
   | 'NORMAL'
@@ -147,6 +148,7 @@ export interface DialogueAnalytics {
   categoriesLoaded: number;
   voiceProfilesLoaded: number;
   conversationChainsLoaded: number;
+  languageMode: DialogueLanguageMode;
   intensityState: DialogueIntensityState;
   intensityOverride: DialogueIntensityOverride;
   linesTriggered: number;
@@ -288,6 +290,7 @@ export class BattleDialogueDirector {
 
   private intensityOverride: DialogueIntensityOverride = 'auto';
   private intensityState: DialogueIntensityState = 'NORMAL';
+  private languageMode: DialogueLanguageMode = 'vi';
   private subtitlesEnabled = true;
   private voiceAudioEnabled = true;
 
@@ -295,9 +298,11 @@ export class BattleDialogueDirector {
   private voiceProfiles: VoiceCastProfile[] = [];
   private voiceById = new Map<string, VoiceCastProfile>();
   private conversations: ConversationChain[] = [];
+  private conversationsEn: ConversationChain[] = [];
   private categoryCache = new Map<string, DialogueLineItem[]>();
   private categoryLoading = new Set<string>();
   private eventIndex = new Map<string, DialogueLineItem[]>();
+  private eventIndexEn = new Map<string, DialogueLineItem[]>();
   private initialized = false;
 
   // TTS playback & budget management
@@ -360,10 +365,14 @@ export class BattleDialogueDirector {
       if (!raw) return;
       const p = JSON.parse(raw) as Partial<{
         intensityOverride: DialogueIntensityOverride;
+        languageMode: DialogueLanguageMode;
         subtitlesEnabled: boolean;
         voiceAudioEnabled: boolean;
       }>;
       if (p.intensityOverride) this.intensityOverride = p.intensityOverride;
+      if (p.languageMode === 'vi' || p.languageMode === 'en' || p.languageMode === 'both') {
+        this.languageMode = p.languageMode;
+      }
       if (typeof p.subtitlesEnabled === 'boolean') this.subtitlesEnabled = p.subtitlesEnabled;
       if (typeof p.voiceAudioEnabled === 'boolean') this.voiceAudioEnabled = p.voiceAudioEnabled;
     } catch {
@@ -377,6 +386,7 @@ export class BattleDialogueDirector {
         SETTINGS_KEY,
         JSON.stringify({
           intensityOverride: this.intensityOverride,
+          languageMode: this.languageMode,
           subtitlesEnabled: this.subtitlesEnabled,
           voiceAudioEnabled: this.voiceAudioEnabled,
         }),
@@ -404,11 +414,25 @@ export class BattleDialogueDirector {
     return this.activeVoiceNodes.length > 0 || this.inFlightTts;
   }
 
+  private prewarmEdition(edition: 'vi' | 'en') {
+    void Promise.all([
+      this.ensureCategoryLoaded('taunt_insult', edition),
+      this.ensureCategoryLoaded('boss_fight', edition),
+      this.ensureCategoryLoaded('chase_flee', edition),
+      this.ensureCategoryLoaded('mass_brawl', edition),
+      this.ensureCategoryLoaded('ally_call', edition),
+      this.ensureCategoryLoaded('hurt_pain', edition),
+      this.ensureCategoryLoaded('kill_steal', edition),
+      this.ensureCategoryLoaded('fly_jump_dash', edition),
+    ]);
+  }
+
   private async bootstrapData() {
     try {
-      const [vRes, cRes] = await Promise.all([
+      const [vRes, cRes, cEnRes] = await Promise.all([
         fetch('/DIALOGUE/voice_profiles.json'),
         fetch('/DIALOGUE/conversations.json'),
+        fetch('/DIALOGUE/conversations_en.json'),
       ]);
       if (vRes.ok) {
         const list = (await vRes.json()) as VoiceCastProfile[];
@@ -422,38 +446,47 @@ export class BattleDialogueDirector {
         const chains = (await cRes.json()) as ConversationChain[];
         if (Array.isArray(chains)) this.conversations = chains;
       }
-      // Pre-warm the 8 highest-traffic battle categories without blocking startup
-      void Promise.all([
-        this.ensureCategoryLoaded('taunt_insult'),
-        this.ensureCategoryLoaded('boss_fight'),
-        this.ensureCategoryLoaded('chase_flee'),
-        this.ensureCategoryLoaded('mass_brawl'),
-        this.ensureCategoryLoaded('ally_call'),
-        this.ensureCategoryLoaded('hurt_pain'),
-        this.ensureCategoryLoaded('kill_steal'),
-        this.ensureCategoryLoaded('fly_jump_dash'),
-      ]);
+      if (cEnRes.ok) {
+        const chainsEn = (await cEnRes.json()) as ConversationChain[];
+        if (Array.isArray(chainsEn)) this.conversationsEn = chainsEn;
+      }
+      // Pre-warm the active language edition(s) without blocking startup
+      if (this.languageMode === 'vi' || this.languageMode === 'both') {
+        this.prewarmEdition('vi');
+      }
+      if (this.languageMode === 'en' || this.languageMode === 'both') {
+        this.prewarmEdition('en');
+      }
     } catch {
       // Gracefully operate offline if JSON fetch fails temporarily
     }
   }
 
-  public async ensureCategoryLoaded(categoryId: string): Promise<DialogueLineItem[]> {
-    const cached = this.categoryCache.get(categoryId);
+  public async ensureCategoryLoaded(
+    categoryId: string,
+    edition: 'vi' | 'en' = this.languageMode === 'en' ? 'en' : 'vi',
+  ): Promise<DialogueLineItem[]> {
+    const cacheKey = `${edition}:${categoryId}`;
+    const cached = this.categoryCache.get(cacheKey);
     if (cached) return cached;
-    if (this.categoryLoading.has(categoryId)) return [];
-    this.categoryLoading.add(categoryId);
+    if (this.categoryLoading.has(cacheKey)) return [];
+    this.categoryLoading.add(cacheKey);
+    const url =
+      edition === 'en'
+        ? `/DIALOGUE/categories_en/${categoryId}.json`
+        : `/DIALOGUE/categories/${categoryId}.json`;
+    const targetIndex = edition === 'en' ? this.eventIndexEn : this.eventIndex;
     try {
-      const res = await fetch(`/DIALOGUE/categories/${categoryId}.json`);
+      const res = await fetch(url);
       if (!res.ok) return [];
       const rows = (await res.json()) as DialogueLineItem[];
       if (Array.isArray(rows)) {
-        this.categoryCache.set(categoryId, rows);
+        this.categoryCache.set(cacheKey, rows);
         for (const r of rows) {
-          let arr = this.eventIndex.get(r.triggerEvent);
+          let arr = targetIndex.get(r.triggerEvent);
           if (!arr) {
             arr = [];
-            this.eventIndex.set(r.triggerEvent, arr);
+            targetIndex.set(r.triggerEvent, arr);
           }
           arr.push(r);
         }
@@ -462,9 +495,20 @@ export class BattleDialogueDirector {
     } catch {
       // Ignore network hiccup
     } finally {
-      this.categoryLoading.delete(categoryId);
+      this.categoryLoading.delete(cacheKey);
     }
     return [];
+  }
+
+  public setLanguageMode(mode: DialogueLanguageMode) {
+    this.languageMode = mode;
+    this.saveSettings();
+    if (mode === 'vi' || mode === 'both') this.prewarmEdition('vi');
+    if (mode === 'en' || mode === 'both') this.prewarmEdition('en');
+  }
+
+  public getLanguageMode(): DialogueLanguageMode {
+    return this.languageMode;
   }
 
   public getVoiceProfiles(): VoiceCastProfile[] {
@@ -709,36 +753,60 @@ export class BattleDialogueDirector {
       return null;
     }
 
+    // Choose target edition based on languageMode ('vi', 'en', or 50/50 'both')
+    const wantEn =
+      this.languageMode === 'en'
+        ? true
+        : this.languageMode === 'vi'
+          ? false
+          : Math.random() < 0.5;
+    const edition: 'vi' | 'en' = wantEn ? 'en' : 'vi';
+    const targetIndex = wantEn ? this.eventIndexEn : this.eventIndex;
+
     // Ensure matching category JSON is loaded asynchronously
     const cats = EVENT_TO_CATEGORY[params.event] || ['taunt_insult'];
-    let pool: DialogueLineItem[] = this.eventIndex.get(params.event) || [];
+    let pool: DialogueLineItem[] = targetIndex.get(params.event) || [];
     if (pool.length === 0) {
-      for (const c of cats) void this.ensureCategoryLoaded(c);
-      // Merge any already cached category fallback
+      for (const c of cats) void this.ensureCategoryLoaded(c, edition);
+      // Merge any already cached category fallback for the active edition
       for (const c of cats) {
-        const chunk = this.categoryCache.get(c);
+        const chunk = this.categoryCache.get(`${edition}:${c}`);
         if (chunk && chunk.length > 0) {
           pool = chunk;
           break;
         }
+      }
+      // If bilingual mode and chosen edition is still loading, fall back to the other loaded edition
+      if (pool.length === 0 && this.languageMode === 'both') {
+        const altIndex = wantEn ? this.eventIndex : this.eventIndexEn;
+        pool = altIndex.get(params.event) || [];
       }
     }
     if (pool.length === 0) return null;
 
     // Lazy-warm next category for variety
     if (cats.length > 1 && Math.random() < 0.25) {
-      void this.ensureCategoryLoaded(cats[Math.floor(Math.random() * cats.length)]);
+      void this.ensureCategoryLoaded(cats[Math.floor(Math.random() * cats.length)], edition);
     }
 
     const voice = this.resolveVoiceForSpeaker(params.speakerId, params.gender);
     const [minProf, maxProf] = this.getAllowedProfanityRange();
 
-    // Strongly prefer Vietnamese high-intensity battle lines from /DIALOGUE/ so fighters never silently drop to polite/English lines
-    const viHighPool = pool.filter(
-      (c) => c.language === 'vi' && c.profanityLevel >= minProf && c.profanityLevel <= maxProf,
-    );
-    const activePool = viHighPool.length > 0 ? viHighPool : pool.filter((c) => c.language === 'vi');
-    const finalPool = activePool.length > 0 ? activePool : pool;
+    let finalPool: DialogueLineItem[];
+    if (wantEn) {
+      const enHighPool = pool.filter(
+        (c) => c.language === 'en' && c.profanityLevel >= minProf && c.profanityLevel <= maxProf,
+      );
+      const enAnyPool = pool.filter((c) => c.language === 'en');
+      finalPool = enHighPool.length >= 6 ? enHighPool : enAnyPool.length > 0 ? enAnyPool : pool;
+    } else {
+      // Strongly prefer Vietnamese high-intensity battle lines from /DIALOGUE/ so fighters never silently drop to polite/English lines
+      const viHighPool = pool.filter(
+        (c) => c.language === 'vi' && c.profanityLevel >= minProf && c.profanityLevel <= maxProf,
+      );
+      const activePool = viHighPool.length > 0 ? viHighPool : pool.filter((c) => c.language === 'vi');
+      finalPool = activePool.length > 0 ? activePool : pool;
+    }
 
     // Smart selection + fuzzy repetition prevention across up to 48 attempts
     const startIdx = Math.floor(Math.random() * finalPool.length);
@@ -792,9 +860,15 @@ export class BattleDialogueDirector {
     }
 
     // Frequent natural multi-character A -> B -> C conversation chains in intense battles
+    const activeChainsCount =
+      this.languageMode === 'en'
+        ? this.conversationsEn.length
+        : this.languageMode === 'vi'
+          ? this.conversations.length
+          : this.conversations.length + this.conversationsEn.length;
     if (
       params.role !== 'boss' &&
-      this.conversations.length > 0 &&
+      activeChainsCount > 0 &&
       nowMs - this.lastConversationMs > 7500 &&
       (params.event === 'MASS_BATTLE_CHAOS' ||
         params.event === 'BOSS_RAGE' ||
@@ -818,14 +892,28 @@ export class BattleDialogueDirector {
     leadSpeakerName?: string,
     anchorPos?: { x: number; y: number; z: number },
   ) {
-    if (this.conversations.length === 0 || this.intensityOverride === 'off') return;
-    const matches = this.conversations.filter((c) => c.triggerEvent === event);
-    const pool = matches.length > 0 ? matches : this.conversations;
+    if (this.intensityOverride === 'off') return;
+    const useEnChain =
+      this.languageMode === 'en'
+        ? this.conversationsEn.length > 0
+        : this.languageMode === 'vi'
+          ? false
+          : this.conversationsEn.length > 0 && Math.random() < 0.5;
+    const sourceChains = useEnChain ? this.conversationsEn : this.conversations;
+    if (sourceChains.length === 0) return;
+
+    const matches = sourceChains.filter((c) => c.triggerEvent === event);
+    const pool = matches.length > 0 ? matches : sourceChains;
     const chain = pool[Math.floor(Math.random() * pool.length)];
     if (!chain || chain.turns.length === 0) return;
 
-    const namesMale = ['Chiến Binh Long', 'Hải Sát Thủ', 'Tuấn Hổ Báo', 'Khoa Cà Khịa', 'Minh Cuồng Đao'];
-    const namesFemale = ['Nữ Tướng Linh', 'Vy Phong Thần', 'Trang Độc Miệng', 'Hà Lửa Đỏ', 'Lan Bất Khuất'];
+    const chainLang: DialogueLanguage = useEnChain ? 'en' : 'vi';
+    const namesMale = useEnChain
+      ? ['Commander Vance', 'Marcus', 'Blade Cole', 'Titan Rex', 'Hunter Jake']
+      : ['Chiến Binh Long', 'Hải Sát Thủ', 'Tuấn Hổ Báo', 'Khoa Cà Khịa', 'Minh Cuồng Đao'];
+    const namesFemale = useEnChain
+      ? ['Valkyrie Aria', 'Raven', 'Nova', 'Storm Vex', 'Captain Zara']
+      : ['Nữ Tướng Linh', 'Vy Phong Thần', 'Trang Độc Miệng', 'Hà Lửa Đỏ', 'Lan Bất Khuất'];
 
     chain.turns.forEach((turn, idx) => {
       const delayMs = idx * 2400;
@@ -845,9 +933,9 @@ export class BattleDialogueDirector {
           speaker: speakerName,
           role,
           gender: turn.gender,
-          personalityLabel: voice?.labelVi || turn.personality,
+          personalityLabel: useEnChain ? turn.personality.replace(/_/g, ' ') : voice?.labelVi || turn.personality,
           text: turn.text,
-          language: 'vi',
+          language: chainLang,
           emotion: 'excited',
           profanityLevel: chain.minProfanity,
           intensity: this.intensityState,
@@ -859,7 +947,7 @@ export class BattleDialogueDirector {
             id: `${chain.id}_${turn.role}`,
             text: turn.text,
             subtitle: turn.text,
-            language: 'vi',
+            language: chainLang,
             voiceId: voice?.voiceId || 'vm_01',
             gender: turn.gender,
             personality: turn.personality,
@@ -986,11 +1074,17 @@ export class BattleDialogueDirector {
         const rate = role === 'boss' ? 0.98 : 1.09;
         const pitchPct = role === 'boss' ? -4 : 0;
         const stylePrompt =
-          role === 'boss'
-            ? 'Giọng Boss khổng lồ Việt Nam trầm vang, giận dữ đầy uy lực như người thật'
-            : item.gender === 'female'
-              ? 'Giọng nữ Việt Nam trẻ trung, máu lửa, phản ứng tự nhiên cực kỳ năng lượng và dứt khoát giữa trận chiến'
-              : 'YouTuber Việt Nam kiểu MrBeast cực kỳ năng lượng, hào hứng bùng nổ, nói nhanh dứt khoát';
+          item.language === 'en'
+            ? role === 'boss'
+              ? 'Deep booming furious fantasy titan boss voice, menacing and thunderous like a real voice actor'
+              : item.gender === 'female'
+                ? 'High-energy fierce young female esports fighter shouting naturally in the heat of battle'
+                : 'Hyper-energetic esports hype commentator and battle warrior shouting punchy lines mid-fight'
+            : role === 'boss'
+              ? 'Giọng Boss khổng lồ Việt Nam trầm vang, giận dữ đầy uy lực như người thật'
+              : item.gender === 'female'
+                ? 'Giọng nữ Việt Nam trẻ trung, máu lửa, phản ứng tự nhiên cực kỳ năng lượng và dứt khoát giữa trận chiến'
+                : 'YouTuber Việt Nam kiểu MrBeast cực kỳ năng lượng, hào hứng bùng nổ, nói nhanh dứt khoát';
 
         const res = await fetch('/api/tts', {
           method: 'POST',
@@ -1147,7 +1241,8 @@ export class BattleDialogueDirector {
       totalLinesLoaded: totalLoaded,
       categoriesLoaded: this.categoryCache.size,
       voiceProfilesLoaded: this.voiceProfiles.length,
-      conversationChainsLoaded: this.conversations.length,
+      conversationChainsLoaded: this.conversations.length + this.conversationsEn.length,
+      languageMode: this.languageMode,
       intensityState: this.intensityState,
       intensityOverride: this.intensityOverride,
       linesTriggered: this.linesTriggered,
@@ -1167,8 +1262,10 @@ export class BattleDialogueDirector {
 
   /** Run live TEST 01 - TEST 12 verification suite against loaded dialogue library */
   public async runScenarioTests(): Promise<DialogueScenarioTestResult[]> {
+    const edition: 'vi' | 'en' = this.languageMode === 'en' ? 'en' : 'vi';
     const neededCats = ['taunt_insult', 'chase_flee', 'mass_brawl', 'boss_fight', 'ally_call', 'kill_steal', 'siege_war', 'fly_jump_dash'];
-    await Promise.all(neededCats.map((c) => this.ensureCategoryLoaded(c)));
+    await Promise.all(neededCats.map((c) => this.ensureCategoryLoaded(c, edition)));
+    const activeEventIndex = edition === 'en' ? this.eventIndexEn : this.eventIndex;
 
     const scenarios: Array<{ id: string; name: string; units: number; events: DialogueTriggerEvent[] }> = [
       { id: 'TEST 01', name: 'Hai nhân vật đuổi bắt và chửi nhau', units: 2, events: ['PLAYER_START_CHASE', 'PLAYER_TARGET_ESCAPES', 'ALLY_ARGUMENT'] },
@@ -1199,7 +1296,7 @@ export class BattleDialogueDirector {
       for (let i = 0; i < 24; i++) {
         const ev = sc.events[i % sc.events.length];
         const cats = EVENT_TO_CATEGORY[ev] || ['taunt_insult'];
-        const pool = this.eventIndex.get(ev) || this.categoryCache.get(cats[0]) || [];
+        const pool = activeEventIndex.get(ev) || this.categoryCache.get(`${edition}:${cats[0]}`) || [];
         if (pool.length === 0) continue;
         let picked: DialogueLineItem | null = null;
         for (let k = 0; k < 10; k++) {
@@ -1246,5 +1343,6 @@ export class BattleDialogueDirector {
     this.ttsBufferCache.clear();
     this.categoryCache.clear();
     this.eventIndex.clear();
+    this.eventIndexEn.clear();
   }
 }

@@ -893,6 +893,14 @@ function GameAppInner() {
 
       engineRef.current = engine;
       engine.setOnBattleDialogueSubtitle((sub) => setBattleSub(sub));
+      // Unlock WebAudio synchronously inside the Start button click gesture BEFORE any await!
+      if (!muted) {
+        try {
+          engine.unlockAudio();
+        } catch {
+          // Non-fatal fallback; will retry after boot and on next interaction
+        }
+      }
 
       try {
         const ok = await engine.bootAsync(
@@ -912,7 +920,9 @@ function GameAppInner() {
           return;
         }
 
-        engine.unlockAudio();
+        if (!muted) {
+          engine.unlockAudio();
+        }
 
         // Hydrate Deep-Link URL parameters (?map=...&hero=...&seed=...&quality=...&turbo=1) safely
         try {
@@ -974,7 +984,7 @@ function GameAppInner() {
         setEngineBootState('error');
       }
     },
-    [engineBootState, showToast],
+    [engineBootState, muted, showToast],
   );
 
   // Dispose WebGL engine only on unmount — never auto-boot on initial F5 load
@@ -2227,13 +2237,14 @@ function GameAppInner() {
                 const eng = engineRef.current;
                 if (eng) {
                   let ok = eng.unlockAudio();
-                  if (!ok && !muted) {
+                  const state = eng.getAudioHealth().contextState;
+                  if (!ok && !muted && (state === 'closed' || state === 'uninitialized')) {
                     ok = eng.forceResetAudio();
                   }
                   eng.playAudioCheckChime();
                   setAudioSettings(eng.getAudioSettings());
-                  if (ok && !muted) {
-                    showToast('Âm Thanh 3D đã được kích hoạt!');
+                  if ((ok || state === 'suspended') && !muted) {
+                    showToast('Âm Thanh 3D đang kích hoạt!');
                   }
                 }
                 setOpenModal('audio');
@@ -2983,6 +2994,17 @@ function GameAppInner() {
         }
         onPreviewAsset={(id) =>
           engineRef.current ? engineRef.current.previewLibraryAsset(id) : Promise.resolve(false)
+        }
+        getDspSettings={() => engineRef.current?.getDspSettings() ?? null}
+        onUpdateDspSettings={(patch) => engineRef.current?.updateDspSettings(patch) ?? null}
+        onApplyDspPreset={(presetId) => {
+          const next = engineRef.current?.applyDspPreset(presetId) ?? null;
+          if (next) showToast(`Đã áp dụng Mastering Preset: ${presetId}`);
+          return next;
+        }}
+        getDspTelemetry={() => engineRef.current?.getDspTelemetry() ?? null}
+        readDspVisualizer={(freqOut, waveOut) =>
+          engineRef.current ? engineRef.current.readDspVisualizer(freqOut, waveOut) : false
         }
       />
 

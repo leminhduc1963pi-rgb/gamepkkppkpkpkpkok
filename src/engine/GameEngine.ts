@@ -394,6 +394,7 @@ export class GameEngine {
   private lastHeroCritVfxAt = 0;
   private lastOtherFloatDmgAt = 0;
   private lastOtherHitAudioAt = 0;
+  private lastBossHitAudioAt = 0;
 
   // Reusable math & target pool (Zero GC + O(1) Map lookups)
   private readonly _moveDir = new THREE.Vector3();
@@ -791,17 +792,29 @@ export class GameEngine {
         if (isSwingOnly && !caster.isPlayer && caster.id !== this.focusedFighterId && worldPos) {
           const dx = worldPos.x - this.camera.position.x;
           const dz = worldPos.z - this.camera.position.z;
-          if (dx * dx + dz * dz > 24 * 24) return;
+          if (dx * dx + dz * dz > 34 * 34) return;
         }
         const family = resolveWeaponFamily(caster.charDef.weapon, caster.charDef.charClass);
+        const isHitEv =
+          event === 'weapon_hit' ||
+          event === 'armor_hit' ||
+          event === 'critical_hit' ||
+          event === 'sword_slash_hit' ||
+          event === 'punch_flesh' ||
+          event === 'kick_flesh' ||
+          event === 'weapon_clash' ||
+          event === 'metal_clash' ||
+          event === 'midair_collision';
         this.audio.director.playWeaponEvent(event, family, {
           worldPos,
           velocity: caster.vel,
           comboStep: opts?.comboStep,
           swingSpeed: opts?.swingSpeed,
           material: opts?.material,
-          impactForce: caster.isPlayer ? 1.0 : 0.65,
-          throttleMs: caster.isPlayer ? undefined : 120,
+          impactForce: Math.min(1.25, Math.max(opts?.impactForce ?? 1.0, caster.isPlayer ? 1.15 : isHitEv ? 1.02 : 0.92)),
+          priority: opts?.priority ?? (caster.isPlayer ? 9 : isHitEv ? 7 : 5),
+          bypassCulling: Boolean(opts?.bypassCulling || caster.isPlayer),
+          throttleMs: caster.isPlayer ? undefined : isHitEv ? 95 : 130,
         });
         if (caster.isPlayer && (event === 'heavy_attack' || event === 'ultimate_attack' || event === 'ground_slash')) {
           this.voice.playEffortGrunt(
@@ -1066,6 +1079,28 @@ export class GameEngine {
 
   public getAudioHealth() {
     return this.audio.director.getAudioHealth();
+  }
+
+  public getDspSettings() {
+    return this.audio.director.mixer.dspStudio.getSettings();
+  }
+
+  public updateDspSettings(patch: Partial<import('./AudioDspStudio').DspMasteringSettings>) {
+    this.audio.unlock();
+    return this.audio.director.mixer.dspStudio.updateSettings(patch);
+  }
+
+  public applyDspPreset(presetId: import('./AudioDspStudio').DspPresetId) {
+    this.audio.unlock();
+    return this.audio.director.mixer.dspStudio.applyPreset(presetId);
+  }
+
+  public getDspTelemetry() {
+    return this.audio.director.mixer.dspStudio.getTelemetry();
+  }
+
+  public readDspVisualizer(freqOut: Uint8Array<ArrayBuffer>, waveOut: Uint8Array<ArrayBuffer>): boolean {
+    return this.audio.director.mixer.dspStudio.readVisualizerData(freqOut, waveOut);
   }
 
   public previewSkillSignature(sig: SkillSoundSignature) {
@@ -3476,13 +3511,28 @@ export class GameEngine {
             isBoss: attackerIsBoss,
             worldPos: { x: fighter.pos.x, y: fighter.pos.y, z: fighter.pos.z },
           });
-        } else if (fighter.isPlayer || attackerFighter?.isPlayer || dmgNowMs - this.lastOtherHitAudioAt >= 48) {
-          if (!fighter.isPlayer && !attackerFighter?.isPlayer) this.lastOtherHitAudioAt = dmgNowMs;
+        } else if (fighter.isPlayer || attackerFighter?.isPlayer || attackerIsBoss || dmgNowMs - this.lastOtherHitAudioAt >= 115) {
+          if (!fighter.isPlayer && !attackerFighter?.isPlayer && !attackerIsBoss) this.lastOtherHitAudioAt = dmgNowMs;
+          const heroForce = attackerIsBoss ? 1.24 : isCrit ? 1.18 : 1.0;
           this.audio.director.playWeaponEvent(
-            isCrit ? 'critical_hit' : fighter.defense > 20 ? 'armor_hit' : 'weapon_hit',
+            isCrit || attackerIsBoss ? 'critical_hit' : fighter.defense > 20 ? 'armor_hit' : 'weapon_hit',
             atkFam,
-            { worldPos: fighter.pos, material: fighter.defense > 20 ? 'armor' : 'flesh' },
+            {
+              worldPos: fighter.pos,
+              material: attackerIsBoss || fighter.defense > 20 ? 'armor' : 'flesh',
+              impactForce: heroForce,
+              priority: attackerIsBoss || fighter.isPlayer ? 9 : 7,
+              bypassCulling: fighter.isPlayer || Boolean(attackerFighter?.isPlayer),
+            },
           );
+          if (attackerIsBoss || (isCrit && (fighter.isPlayer || attackerFighter?.isPlayer))) {
+            this.audio.director.playCinematicImpact(
+              'explosion',
+              fighter.pos,
+              attackerIsBoss ? 1.15 : 1.05,
+              true,
+            );
+          }
           if (fighter.isPlayer) {
             this.voice.playEffortGrunt(fighter.charDef.voiceProfile, 'hurt', fighter.pos);
           }
@@ -3568,21 +3618,49 @@ export class GameEngine {
             ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
             : 'sword';
           this.pushOfflineAudioCue(
-            invM.isBoss ? 'boss' : isCrit ? 'crit' : 'hit',
-            invM.isBoss ? 0.92 : isCrit ? 0.85 : 0.6,
+            invM.isBoss ? 'explosion' : isCrit ? 'crit' : 'hit',
+            invM.isBoss ? 0.96 : isCrit ? 0.85 : 0.6,
             { x: invM.pos.x, y: invM.pos.y, z: invM.pos.z },
           );
           this.audio.director.recordOfflineCustomEvent({
             domain: invM.isBoss ? 'boss' : 'weapon',
             action: invM.isBoss ? 'hit' : isCrit ? 'critical_hit' : 'weapon_hit',
             variant: atkFam,
-            intensity: invM.isBoss ? 0.9 : isCrit ? 0.86 : 0.62,
+            intensity: invM.isBoss ? 0.95 : isCrit ? 0.86 : 0.62,
             isBoss: invM.isBoss,
             worldPos: { x: invM.pos.x, y: invM.pos.y, z: invM.pos.z },
           });
-        } else if (attackerFighter?.isPlayer || mobNowMs - this.lastOtherHitAudioAt >= 48) {
+        } else if (invM.isBoss) {
+          if (attackerFighter?.isPlayer || mobNowMs - this.lastBossHitAudioAt >= 130) {
+            if (!attackerFighter?.isPlayer) this.lastBossHitAudioAt = mobNowMs;
+            const atkFam = attackerFighter
+              ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
+              : 'greatsword';
+            this.audio.director.playWeaponEvent(
+              isCrit ? 'critical_hit' : 'armor_hit',
+              atkFam,
+              {
+                worldPos: invM.pos,
+                material: 'armor',
+                impactForce: isCrit ? 1.25 : 1.15,
+                priority: 9,
+                bypassCulling: Boolean(attackerFighter?.isPlayer),
+              },
+            );
+            this.audio.director.playCinematicImpact('explosion', invM.pos, isCrit ? 1.12 : 1.0, true);
+          }
+        } else if (attackerFighter?.isPlayer || mobNowMs - this.lastOtherHitAudioAt >= 120) {
           if (!attackerFighter?.isPlayer) this.lastOtherHitAudioAt = mobNowMs;
-          this.audio.playHit(isCrit, invM.pos);
+          const atkFam = attackerFighter
+            ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
+            : 'sword';
+          this.audio.director.playWeaponEvent(isCrit ? 'critical_hit' : 'armor_hit', atkFam, {
+            worldPos: invM.pos,
+            material: 'armor',
+            impactForce: isCrit ? 1.12 : 0.98,
+            priority: 7,
+            bypassCulling: Boolean(attackerFighter?.isPlayer),
+          });
         }
       }
       if (res.killed) {
@@ -3602,6 +3680,9 @@ export class GameEngine {
         }
         if (invM.isBoss || nearMob) {
           this.audio.director.playBossAudio('defeat', invM.kind, invM.isBoss, invM.pos);
+          if (invM.isBoss) {
+            this.audio.director.playCinematicImpact('ultimate', invM.pos, 1.4);
+          }
         }
         this.combat.triggerFinisher(
           attackerFighter,
@@ -3651,21 +3732,49 @@ export class GameEngine {
             ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
             : 'sword';
           this.pushOfflineAudioCue(
-            legacy.kind === 'boss' ? 'boss' : isCrit || isHeadShot ? 'crit' : 'hit',
-            legacy.kind === 'boss' ? 0.95 : isCrit || isHeadShot ? 0.88 : 0.62,
+            legacy.kind === 'boss' ? 'explosion' : isCrit || isHeadShot ? 'crit' : 'hit',
+            legacy.kind === 'boss' ? 0.98 : isCrit || isHeadShot ? 0.88 : 0.62,
             { x: anchorVec.x, y: anchorVec.y, z: anchorVec.z },
           );
           this.audio.director.recordOfflineCustomEvent({
             domain: legacy.kind === 'boss' ? 'boss' : 'weapon',
             action: legacy.kind === 'boss' ? 'hit' : isCrit || isHeadShot ? 'critical_hit' : 'weapon_hit',
             variant: atkFam,
-            intensity: legacy.kind === 'boss' ? 0.94 : isCrit || isHeadShot ? 0.9 : 0.66,
+            intensity: legacy.kind === 'boss' ? 0.96 : isCrit || isHeadShot ? 0.9 : 0.66,
             isBoss: legacy.kind === 'boss',
             worldPos: { x: anchorVec.x, y: anchorVec.y, z: anchorVec.z },
           });
-        } else if (attackerFighter?.isPlayer || legNowMs - this.lastOtherHitAudioAt >= 48) {
+        } else if (legacy.kind === 'boss') {
+          if (attackerFighter?.isPlayer || legNowMs - this.lastBossHitAudioAt >= 130) {
+            if (!attackerFighter?.isPlayer) this.lastBossHitAudioAt = legNowMs;
+            const atkFam = attackerFighter
+              ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
+              : 'greatsword';
+            this.audio.director.playWeaponEvent(
+              isCrit || isHeadShot ? 'critical_hit' : 'armor_hit',
+              atkFam,
+              {
+                worldPos: anchorVec,
+                material: 'armor',
+                impactForce: isCrit || isHeadShot ? 1.25 : 1.15,
+                priority: 9,
+                bypassCulling: Boolean(attackerFighter?.isPlayer),
+              },
+            );
+            this.audio.director.playCinematicImpact('explosion', anchorVec, isCrit || isHeadShot ? 1.14 : 1.0, true);
+          }
+        } else if (attackerFighter?.isPlayer || legNowMs - this.lastOtherHitAudioAt >= 120) {
           if (!attackerFighter?.isPlayer) this.lastOtherHitAudioAt = legNowMs;
-          this.audio.playHit(isCrit || isHeadShot, anchorVec);
+          const atkFam = attackerFighter
+            ? resolveWeaponFamily(attackerFighter.charDef.weapon, attackerFighter.charDef.charClass)
+            : 'sword';
+          this.audio.director.playWeaponEvent(isCrit || isHeadShot ? 'critical_hit' : 'armor_hit', atkFam, {
+            worldPos: anchorVec,
+            material: 'armor',
+            impactForce: isCrit || isHeadShot ? 1.14 : 0.98,
+            priority: 7,
+            bypassCulling: Boolean(attackerFighter?.isPlayer),
+          });
         }
       }
       if (legacy.bossDef) {
@@ -3732,6 +3841,9 @@ export class GameEngine {
           });
         }
         this.audio.director.playBossAudio('defeat', legacy.kind, legacy.kind === 'boss', legacy.pos);
+        if (legacy.kind === 'boss') {
+          this.audio.director.playCinematicImpact('ultimate', legacy.pos, 1.4);
+        }
         this.combat.triggerFinisher(
           attackerFighter,
           legacy.pos,

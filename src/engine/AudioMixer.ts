@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AudioAssetBank } from './AudioAssetBank';
+import { AudioDspStudio } from './AudioDspStudio';
 import {
   AudioBusName,
   AudioDebugSnapshot,
@@ -147,6 +148,7 @@ export class AudioMixer {
   public settings: AudioSettings;
 
   public readonly assetBank = new AudioAssetBank();
+  public readonly dspStudio = new AudioDspStudio();
   public readonly spatial = new SpatialAudioPool();
   private attachedCamera: THREE.Camera | null = null;
   private masterBus: GainNode | null = null;
@@ -324,6 +326,37 @@ export class AudioMixer {
       // Wait for first real user gesture so Chromium creates AudioContext cleanly in 'running' state
       return null;
     }
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.clearUnlockRecoveryTimer();
+      this.ctx = null;
+      this.masterBus = null;
+      this.lowEndGuard = null;
+      this.masterPresenceEq = null;
+      this.limiter = null;
+      this.analyserNode = null;
+      this.analyserData = null;
+      this.mediaDest = null;
+      this.musicDuckGain = null;
+      this.bassDuckGain = null;
+      this.envDuckGain = null;
+      this.worldAntiMudEq = null;
+      this.camLowpass = null;
+      this.camLowShelf = null;
+      this.camHighShelf = null;
+      this.worldBusGain = null;
+      this.reverbConvolver = null;
+      this.reverbWetGain = null;
+      this.reverbDelay = null;
+      this.reverbFeedback = null;
+      this.reverbBuffers.clear();
+      this.noiseWhite = null;
+      this.noisePink = null;
+      this.noiseBrown = null;
+      this.appliedPerspective = null;
+      this.listenerInitialized = false;
+      this.buses = {};
+      this.spatial.dispose();
+    }
     if (!this.ctx && typeof globalThis !== 'undefined') {
       const g = globalThis as unknown as {
         AudioContext?: typeof AudioContext;
@@ -331,9 +364,27 @@ export class AudioMixer {
       };
       const AudioCtx = g.AudioContext || g.webkitAudioContext;
       if (AudioCtx) {
-        this.ctx = new AudioCtx();
-        this.assetBank.resetTransientFailures();
-        this.buildMixerGraph(this.ctx);
+        try {
+          const created = new AudioCtx();
+          this.ctx = created;
+          this.assetBank.resetTransientFailures();
+          this.buildMixerGraph(created);
+        } catch (err) {
+          this.ctx = null;
+          this.logDiagnostic(
+            {
+              sourceId: 'AudioContext',
+              eventId: 'ensureContext',
+              bufferStatus: 'n/a',
+              contextState: 'uninitialized',
+              playbackState: 'error',
+              reason: err instanceof Error ? err.message : String(err),
+            },
+            'ctx_create_fail',
+            2000,
+          );
+          return null;
+        }
       }
     }
     if (
@@ -512,26 +563,9 @@ export class AudioMixer {
       return true;
     }
     if (ctx.state !== 'closed') {
+      this.clearUnlockRecoveryTimer();
       this.lastResumeAttemptMs = 0;
       void this.tryResumeContext();
-      this.clearUnlockRecoveryTimer();
-      if (typeof window !== 'undefined') {
-        const expectedCtx = ctx;
-        this.unlockRecoveryTimer = window.setTimeout(() => {
-          this.unlockRecoveryTimer = null;
-          if (this.ctx === expectedCtx && expectedCtx.state === 'suspended' && !this.muted && this.userHasInteracted) {
-            this.logDiagnostic({
-              sourceId: 'AudioContext',
-              eventId: 'unlockRecovery',
-              bufferStatus: 'n/a',
-              contextState: expectedCtx.state,
-              playbackState: 'blocked',
-              reason: 'Context remained suspended >260ms after gesture; forcing fresh AudioContext',
-            });
-            this.forceResetContext();
-          }
-        }, 260);
-      }
     }
     return false;
   }
@@ -600,6 +634,7 @@ export class AudioMixer {
         this.ctx = null;
       }
       this.spatial.dispose();
+      this.dspStudio.dispose();
       this.masterBus = null;
       this.lowEndGuard = null;
       this.masterPresenceEq = null;
@@ -693,6 +728,17 @@ export class AudioMixer {
       } catch {
         // Optional stage
       }
+    }
+
+    // Attach DAW Studio DSP (starts in Reference Pure transparent mode unless user enables effects!)
+    try {
+      const dspIn = ctx.createGain();
+      const dspOut = ctx.createGain();
+      masterTail.connect(dspIn);
+      this.dspStudio.attachGraph(ctx, dspIn, dspOut);
+      masterTail = dspOut;
+    } catch {
+      // Optional stage
     }
 
     if (typeof ctx.createDynamicsCompressor === 'function') {
@@ -1331,7 +1377,7 @@ export class AudioMixer {
     };
   }
 
-  public stepFrame(realDt: number) {
+  public stepFrame(realDt: number, hints?: { speechActive?: boolean; intenseCombat?: boolean }) {
     const dt = safeNum(realDt, 0.016, 0.001, 0.15);
     this.spatial.beginFrame();
 
@@ -1389,6 +1435,10 @@ export class AudioMixer {
       if (this.musicDuckGain) this.musicDuckGain.gain.setTargetAtTime(musicVal, t, 0.045);
       if (this.bassDuckGain) this.bassDuckGain.gain.setTargetAtTime(bassVal, t, 0.035);
       if (this.envDuckGain) this.envDuckGain.gain.setTargetAtTime(envVal, t, 0.06);
+      this.dspStudio.update(dt, {
+        speechActive: hints?.speechActive ?? this.duckCurrent < 0.92,
+        intenseCombat: hints?.intenseCombat ?? this.activeVoices.length >= 10,
+      });
     }
   }
 
@@ -1888,6 +1938,7 @@ export class AudioMixer {
       this.ctx = null;
     }
     this.spatial.dispose();
+    this.dspStudio.dispose();
     this.attachedCamera = null;
     this.assetBank.dispose();
     this.masterBus = null;

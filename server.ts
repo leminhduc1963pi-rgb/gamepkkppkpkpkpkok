@@ -779,8 +779,9 @@ async function startServer() {
   const loadBaseDialogue = (): DialogueLineRecord[] => {
     if (cachedAllDialogue) return cachedAllDialogue;
     const all: DialogueLineRecord[] = [];
-    const catsDir = path.join(dialogueDir, 'categories');
-    if (fs.existsSync(catsDir)) {
+    for (const subDir of ['categories', 'categories_en']) {
+      const catsDir = path.join(dialogueDir, subDir);
+      if (!fs.existsSync(catsDir)) continue;
       for (const f of fs.readdirSync(catsDir)) {
         if (!f.endsWith('.json')) continue;
         try {

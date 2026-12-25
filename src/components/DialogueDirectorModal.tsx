@@ -15,6 +15,7 @@ import {
 import {
   BattleDialogueDirector,
   DialogueIntensityOverride,
+  DialogueLanguageMode,
   DialogueLineItem,
   DialogueScenarioTestResult,
   VoiceCastProfile,
@@ -39,8 +40,14 @@ const INTENSITY_MODES: Array<{ id: DialogueIntensityOverride; label: string }> =
   { id: 'off', label: 'TẮT' },
 ];
 
+const LANGUAGE_MODES: Array<{ id: DialogueLanguageMode; label: string; short: string }> = [
+  { id: 'vi', label: 'Tiếng Việt (21.5K)', short: 'VI' },
+  { id: 'en', label: 'English (21.5K)', short: 'EN' },
+  { id: 'both', label: 'Song ngữ VI + EN (43K)', short: 'VI+EN' },
+];
+
 const CATEGORIES = [
-  { id: 'ALL', label: 'Tất cả (21.5K+)' },
+  { id: 'ALL', label: 'Tất cả (43K)' },
   { id: 'taunt_insult', label: 'Khiêu khích / Chửi' },
   { id: 'chase_flee', label: 'Truy đuổi / Chạy' },
   { id: 'mass_brawl', label: 'Hỗn chiến đông' },
@@ -95,6 +102,7 @@ export function DialogueDirectorModal({
   const [testResults, setTestResults] = useState<DialogueScenarioTestResult[]>([]);
   const [runningTests, setRunningTests] = useState(false);
   const [intensityMode, setIntensityMode] = useState<DialogueIntensityOverride>('auto');
+  const [languageMode, setLanguageMode] = useState<DialogueLanguageMode>('vi');
   const [subsEnabled, setSubsEnabled] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
 
@@ -126,6 +134,7 @@ export function DialogueDirectorModal({
     if (!open) return;
     if (director) {
       setIntensityMode(director.getIntensityOverride());
+      setLanguageMode(director.getLanguageMode());
       setSubsEnabled(director.isSubtitlesEnabled());
       setVoiceEnabled(director.isVoiceAudioEnabled());
       setVoices(director.getVoiceProfiles());
@@ -203,22 +212,47 @@ export function DialogueDirectorModal({
             <Flame className="h-5 w-5 text-amber-400" />
             <div>
               <h2 className="text-base font-bold tracking-wide text-amber-200">
-                Đạo Diễn Hội Thoại Chiến Trường AI (21.500+ Câu · 50 Giọng Nam/Nữ)
+                Đạo Diễn Hội Thoại Chiến Trường AI (43.000 Câu · 21.5K VI + 21.5K EN · 50 Giọng)
               </h2>
               <p className="text-[11px] text-slate-400">
-                Tách riêng khỏi Bình luận viên tiếng Việt · Trạng thái:{' '}
+                Chế độ:{' '}
+                <span className="font-semibold text-sky-300">
+                  {languageMode === 'en' ? 'English' : languageMode === 'both' ? 'Song ngữ VI + EN' : 'Tiếng Việt'}
+                </span>
+                {' · '}Trạng thái:{' '}
                 <span className="font-semibold text-rose-300">{analytics?.intensityState || 'AUTO'}</span>
                 {' · '}Crowd: {Math.round((analytics?.crowdLayerLevel || 0) * 100)}%
                 {' · '}Đang phát: {analytics?.activeVoices || 0} giọng
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/80 p-0.5">
+              {LANGUAGE_MODES.map((lm) => (
+                <button
+                  key={lm.id}
+                  onClick={() => {
+                    setLanguageMode(lm.id);
+                    director?.setLanguageMode(lm.id);
+                    setLang(lm.id === 'both' ? 'ALL' : lm.id);
+                  }}
+                  className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                    languageMode === lm.id
+                      ? 'bg-sky-500 text-slate-950'
+                      : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  {lm.short}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={onClose}
+              className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -274,7 +308,7 @@ export function DialogueDirectorModal({
                   onChange={(e) => setLang(e.target.value)}
                   className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
                 >
-                  <option value="ALL">VI + EN</option>
+                  <option value="ALL">VI + EN (43K)</option>
                   <option value="vi">Tiếng Việt</option>
                   <option value="en">English</option>
                 </select>
@@ -344,7 +378,7 @@ export function DialogueDirectorModal({
 
               {/* Results List */}
               <div className="space-y-2">
-                {loading && <p className="text-xs text-slate-400">Đang tìm kiếm trong 21.500+ câu thoại...</p>}
+                {loading && <p className="text-xs text-slate-400">Đang tìm kiếm trong 43.000 câu thoại (VI + EN)...</p>}
                 {!loading && items.map((item) => (
                   <div
                     key={item.id}
@@ -449,6 +483,28 @@ export function DialogueDirectorModal({
           {tab === 'mixer' && (
             <div className="space-y-5">
               <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-sky-300">
+                  <Sparkles className="h-4 w-4" /> Ngôn Ngữ Thoại &amp; Bình Luận Chiến Trường
+                </h3>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {LANGUAGE_MODES.map((lm) => (
+                    <button
+                      key={lm.id}
+                      onClick={() => {
+                        setLanguageMode(lm.id);
+                        director?.setLanguageMode(lm.id);
+                        setLang(lm.id === 'both' ? 'ALL' : lm.id);
+                      }}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                        languageMode === lm.id
+                          ? 'border border-sky-400/70 bg-sky-500/25 text-sky-100'
+                          : 'border border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {lm.label}
+                    </button>
+                  ))}
+                </div>
                 <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-amber-200">
                   <Sparkles className="h-4 w-4" /> Cường Độ Ngôn Ngữ Chiến Trường (Profanity Intensity Director)
                 </h3>

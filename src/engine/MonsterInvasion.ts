@@ -819,6 +819,9 @@ export class MonsterInvasionManager {
             m.vel.x += (dx / len) * 34;
             m.vel.z += (dz / len) * 34;
             this.vfx.spawnShockwave(m.pos.x, m.pos.y + 0.8, m.pos.z, 0xe11d48, 1.0, 12, 0.45);
+            const launchPos = new THREE.Vector3(m.pos.x, groundY, m.pos.z);
+            cb.onPlaySfx('pillar', launchPos);
+            cb.onPlaySfx('explosion', launchPos);
             cb.onBossAudio?.('charge', m.kind, m.isBoss, {
               x: m.pos.x,
               y: m.pos.y + (m.isBoss ? 4.8 : 1.4),
@@ -846,6 +849,7 @@ export class MonsterInvasionManager {
             m.fleeCooldown = 16.0 + Math.random() * 5.0;
             m.state = 'flee';
             this.vfx.spawnShockwave(m.pos.x, groundY, m.pos.z, 0xf59e0b, 0.9, 10, 0.4);
+            cb.onPlaySfx('pillar', new THREE.Vector3(m.pos.x, groundY, m.pos.z));
           } else {
           const bossSkillRange = m.isBoss ? 78 : 16;
           if (m.specialCooldown <= 0 && bestDist < bossSkillRange) {
@@ -870,6 +874,9 @@ export class MonsterInvasionManager {
                 m.vel.x += (dx / len) * 28;
                 m.vel.z += (dz / len) * 28;
                 this.vfx.spawnTelegraph(nearest.pos.x, nearest.pos.y, nearest.pos.z, 10.5, 0.48, 0xf59e0b);
+                const lp = new THREE.Vector3(m.pos.x, groundY, m.pos.z);
+                cb.onPlaySfx('pillar', lp);
+                cb.onPlaySfx('explosion', lp);
               } else if (m.pendingBossSkill === 'meteor_storm' || m.pendingBossSkill === 'abyssal_vortex') {
                 this.vfx.spawnTelegraph(nearest.pos.x, nearest.pos.y, nearest.pos.z, 10.5, 0.48, 0xe11d48);
               } else {
@@ -917,6 +924,7 @@ export class MonsterInvasionManager {
               m.vel.z += (dz / len) * (m.isBoss ? 24 : 14);
               if (m.isBoss) {
                 this.vfx.spawnShockwave(m.pos.x, groundY, m.pos.z, 0xf59e0b, 0.8, 7.5, 0.4);
+                cb.onPlaySfx('pillar', new THREE.Vector3(m.pos.x, groundY, m.pos.z));
               }
             }
           }
