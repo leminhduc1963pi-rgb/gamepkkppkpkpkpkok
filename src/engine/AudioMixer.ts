@@ -916,7 +916,7 @@ export class AudioMixer {
     }
     if (typeof document !== 'undefined' && !this.boundVisHandler) {
       this.boundVisHandler = () => {
-        if (!document.hidden && !this.muted) {
+        if (!this.muted) {
           this.lastResumeAttemptMs = 0;
           this.tryResumeContext();
         }

@@ -256,6 +256,11 @@ export class GameEngine {
   private readonly clock = new THREE.Clock();
   private frameId = 0;
   private cancelBgTick: (() => void) | null = null;
+  private bgWatchdogCancel: (() => void) | null = null;
+  private activeTickFn: (() => void) | null = null;
+  private lastTickAtMs = 0;
+  private bgFallbackUntilMs = 0;
+  private tickGeneration = 0;
   private disposed = false;
 
   // Player Progression & Mode
@@ -1320,8 +1325,35 @@ export class GameEngine {
   };
 
   private onWindowFocusResume = () => {
+    this.bgFallbackUntilMs = 0;
     this.audio.director.mixer.resumeIfInteracted();
+    this.rearmLoopForVisibility();
   };
+
+  private onVisibilitySwitch = () => {
+    if (typeof document !== 'undefined' && !document.hidden) {
+      this.bgFallbackUntilMs = 0;
+    }
+    this.rearmLoopForVisibility();
+    if (!this.audio.director.isMuted()) {
+      this.audio.director.mixer.resumeIfInteracted();
+    }
+  };
+
+  private rearmLoopForVisibility() {
+    if (this.disposed || !this.activeTickFn) return;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+    this.cancelBgTick?.();
+    this.cancelBgTick = null;
+    if (backgroundRuntime.shouldRunBackgroundClock()) {
+      this.cancelBgTick = backgroundRuntime.scheduleTimeout(this.activeTickFn, 16);
+    } else if (this.pipeline.isSoftwareGl) {
+      this.afterDraw(this.activeTickFn);
+    } else {
+      this.frameId = requestAnimationFrame(this.activeTickFn);
+    }
+  }
 
   private onDprChange = () => {
     this.onResize();
@@ -1352,6 +1384,7 @@ export class GameEngine {
     window.addEventListener('click', this.onGlobalAudioUnlock, { capture: true, passive: true });
     window.addEventListener('touchstart', this.onGlobalAudioUnlock, { capture: true, passive: true });
     window.addEventListener('focus', this.onWindowFocusResume, { passive: true });
+    document.addEventListener('visibilitychange', this.onVisibilitySwitch, { passive: true });
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.onResize());
       this.resizeObserver.observe(this.mount);
@@ -4458,14 +4491,24 @@ export class GameEngine {
   private startLoop() {
     const tick = () => {
       if (this.disposed) return;
+      const myGen = ++this.tickGeneration;
+      this.lastTickAtMs = performance.now();
+      this.cancelBgTick?.();
+      this.cancelBgTick = null;
+
       if (this.offlineExportPaused) {
         if (backgroundRuntime.shouldRunBackgroundClock()) {
-          this.cancelBgTick?.();
-          this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 60);
+          this.cancelBgTick = backgroundRuntime.scheduleTimeout(() => {
+            if (myGen === this.tickGeneration) tick();
+          }, 60);
         } else if (this.pipeline.isSoftwareGl) {
-          this.frameId = window.setTimeout(tick, 60);
+          this.frameId = window.setTimeout(() => {
+            if (myGen === this.tickGeneration) tick();
+          }, 60);
         } else {
-          this.frameId = requestAnimationFrame(tick);
+          this.frameId = requestAnimationFrame(() => {
+            if (myGen === this.tickGeneration) tick();
+          });
         }
         return;
       }
@@ -4498,13 +4541,19 @@ export class GameEngine {
 
       const timeScale = this.slowMoTimer > 0 ? 0.38 : 1.0;
       const cpuStart = performance.now();
+      const isBgHidden =
+        backgroundRuntime.shouldRunBackgroundClock() ||
+        (backgroundRuntime.isEnabled() && performance.now() < this.bgFallbackUntilMs);
       try {
         this.stepSimulation(dt * timeScale, dt, elapsed);
 
-        if (this.cameraMode === 'multistream') {
-          this.pipeline.renderMultiStreamViews(this.scene, this._multiViews);
-        } else {
-          this.pipeline.renderFrame(this.scene, this.camera);
+        // Keep WebGL GPU free when tab is hidden so simulation & combat/boss/BLV audio run smoothly in the background
+        if (!isBgHidden) {
+          if (this.cameraMode === 'multistream') {
+            this.pipeline.renderMultiStreamViews(this.scene, this._multiViews);
+          } else {
+            this.pipeline.renderFrame(this.scene, this.camera);
+          }
         }
       } catch (err) {
         console.error('[GameEngine] Frame recovery error (preserved state):', err);
@@ -4553,21 +4602,54 @@ export class GameEngine {
         this.cpuFrameAccumMs = 0;
       }
 
-      if (backgroundRuntime.shouldRunBackgroundClock()) {
-        // Keep simulation running continuously via unthrottled Web Worker clock when tab is hidden / behind another app
+      if (isBgHidden) {
+        // Keep simulation + live audio running continuously via unthrottled Web Worker clock (~30 Hz) when tab is hidden or occluded
         backgroundRuntime.notifyBackgroundTick();
-        this.cancelBgTick?.();
-        this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 45);
+        this.cancelBgTick = backgroundRuntime.scheduleTimeout(() => {
+          if (myGen === this.tickGeneration) tick();
+        }, 33);
       } else if (this.pipeline.isSoftwareGl) {
-        this.afterDraw(tick);
+        this.afterDraw(() => {
+          if (myGen === this.tickGeneration) tick();
+        });
       } else {
-        this.frameId = requestAnimationFrame(tick);
+        this.frameId = requestAnimationFrame(() => {
+          if (myGen === this.tickGeneration) tick();
+        });
       }
     };
 
+    this.activeTickFn = tick;
+    this.lastTickAtMs = performance.now();
+
+    // Unthrottled Worker watchdog: detects BOTH tab switches AND desktop window occlusion (another app covering Chrome)
+    // where requestAnimationFrame silently stops firing without firing visibilitychange!
+    const runWatchdog = () => {
+      if (this.disposed) return;
+      if (
+        backgroundRuntime.isEnabled() &&
+        !this.offlineExportPaused &&
+        this.activeTickFn &&
+        performance.now() - this.lastTickAtMs > 220
+      ) {
+        this.bgFallbackUntilMs = performance.now() + 1500;
+        backgroundRuntime.notifyBackgroundTick();
+        if (!this.audio.director.isMuted()) {
+          this.audio.director.mixer.resumeIfInteracted();
+        }
+        cancelAnimationFrame(this.frameId);
+        clearTimeout(this.frameId);
+        this.cancelBgTick?.();
+        this.cancelBgTick = null;
+        this.activeTickFn();
+      }
+      this.bgWatchdogCancel = backgroundRuntime.scheduleTimeout(runWatchdog, 160);
+    };
+    this.bgWatchdogCancel?.();
+    this.bgWatchdogCancel = backgroundRuntime.scheduleTimeout(runWatchdog, 160);
+
     if (backgroundRuntime.shouldRunBackgroundClock()) {
-      this.cancelBgTick?.();
-      this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 45);
+      this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 33);
     } else if (this.pipeline.isSoftwareGl) {
       this.afterDraw(tick);
     } else {
@@ -7407,6 +7489,9 @@ export class GameEngine {
     cancelAnimationFrame(this.frameId);
     this.cancelBgTick?.();
     this.cancelBgTick = null;
+    this.bgWatchdogCancel?.();
+    this.bgWatchdogCancel = null;
+    this.activeTickFn = null;
     clearTimeout(this.frameId);
 
     window.removeEventListener('keydown', this.onKeyDown);
@@ -7420,6 +7505,7 @@ export class GameEngine {
     window.removeEventListener('click', this.onGlobalAudioUnlock, { capture: true });
     window.removeEventListener('touchstart', this.onGlobalAudioUnlock, { capture: true });
     window.removeEventListener('focus', this.onWindowFocusResume);
+    document.removeEventListener('visibilitychange', this.onVisibilitySwitch);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
