@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createLiveTruePeakGuardNode,
+  LIVE_CEILING,
+  TRANSPARENT_KNEE,
+} from './AudioAntiClipGuard';
 import { AudioAssetBank } from './AudioAssetBank';
 import { AudioDspStudio } from './AudioDspStudio';
 import {
@@ -718,11 +723,11 @@ export class AudioMixer {
     if (typeof ctx.createDynamicsCompressor === 'function') {
       try {
         const glueComp = ctx.createDynamicsCompressor();
-        glueComp.threshold.setValueAtTime(-16, now);
-        glueComp.knee.setValueAtTime(14, now);
-        glueComp.ratio.setValueAtTime(2.8, now);
-        glueComp.attack.setValueAtTime(0.008, now);
-        glueComp.release.setValueAtTime(0.16, now);
+        glueComp.threshold.setValueAtTime(-10, now);
+        glueComp.knee.setValueAtTime(10, now);
+        glueComp.ratio.setValueAtTime(2.0, now);
+        glueComp.attack.setValueAtTime(0.012, now);
+        glueComp.release.setValueAtTime(0.14, now);
         masterTail.connect(glueComp);
         masterTail = glueComp;
       } catch {
@@ -754,6 +759,17 @@ export class AudioMixer {
         this.limiter = limiter;
       } catch {
         this.limiter = null;
+      }
+    }
+
+    // 4x-oversampled transparent true-peak guard (y === x below -1.94 dBFS; catches >0 dBFS attack spikes!)
+    const truePeakGuard = createLiveTruePeakGuardNode(ctx, TRANSPARENT_KNEE, LIVE_CEILING);
+    if (truePeakGuard) {
+      try {
+        masterTail.connect(truePeakGuard);
+        masterTail = truePeakGuard;
+      } catch {
+        // Non-fatal fallback
       }
     }
 
@@ -804,9 +820,9 @@ export class AudioMixer {
         wGain.gain.setValueAtTime(1.0, now);
         const antiMud = ctx.createBiquadFilter();
         antiMud.type = 'peaking';
-        antiMud.frequency.setValueAtTime(240, now);
+        antiMud.frequency.setValueAtTime(220, now);
         antiMud.Q.setValueAtTime(1.0, now);
-        antiMud.gain.setValueAtTime(-1.5, now);
+        antiMud.gain.setValueAtTime(-0.8, now);
         const lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
         lp.frequency.setValueAtTime(16500, now);
@@ -1049,33 +1065,33 @@ export class AudioMixer {
     if (!this.ctx || !this.masterBus) return;
     const now = this.ctx.currentTime;
     const s = this.settings;
-    const masterVal = this.muted ? 0 : safeNum(s.masterVolume, 0.85, 0, 1) * 0.72;
+    const masterVal = this.muted ? 0 : safeNum(s.masterVolume, 0.85, 0, 1) * 0.86;
     this.masterBus.gain.setTargetAtTime(masterVal, now, 0.035);
 
     const setBus = (name: AudioBusName, val: number) => {
       const node = this.buses[name];
-      if (node) node.gain.setTargetAtTime(safeNum(val, 0.5, 0, 1.05), now, 0.05);
+      if (node) node.gain.setTargetAtTime(safeNum(val, 0.5, 0, 1.15), now, 0.05);
     };
 
     setBus('music', s.dynamicMusic ? s.musicVolume * 0.48 : 0);
     setBus('bass', s.dynamicMusic ? (s.bassVolume ?? 0.78) * Math.max(0.2, s.musicVolume) * 0.55 : 0);
-    setBus('kick', s.dynamicMusic ? (s.kickVolume ?? 0.82) * Math.max(0.25, s.musicVolume) * 0.58 : 0);
-    setBus('dialogue', Math.min(1.0, s.dialogueVolume * 0.98));
-    setBus('player_voice', (s.playerVoiceVolume ?? 0.92) * Math.max(0.35, s.dialogueVolume) * 0.92);
-    setBus('ally_voice', (s.allyVoiceVolume ?? 0.82) * Math.max(0.35, s.dialogueVolume) * 0.86);
-    setBus('enemy_voice', (s.enemyVoiceVolume ?? 0.78) * Math.max(0.35, s.dialogueVolume) * 0.84);
-    setBus('boss_voice', (s.bossVoiceVolume ?? 0.95) * Math.max(0.4, s.bossVolume ?? 0.92) * 0.88);
-    setBus('crowd_voice', (s.crowdVoiceVolume ?? 0.64) * Math.max(0.2, s.combatVolume) * 0.52);
+    setBus('kick', s.dynamicMusic ? (s.kickVolume ?? 0.82) * Math.max(0.25, s.musicVolume) * 0.62 : 0);
+    setBus('dialogue', Math.min(1.05, s.dialogueVolume * 0.98));
+    setBus('player_voice', (s.playerVoiceVolume ?? 0.92) * Math.max(0.35, s.dialogueVolume) * 0.94);
+    setBus('ally_voice', (s.allyVoiceVolume ?? 0.82) * Math.max(0.35, s.dialogueVolume) * 0.88);
+    setBus('enemy_voice', (s.enemyVoiceVolume ?? 0.78) * Math.max(0.35, s.dialogueVolume) * 0.86);
+    setBus('boss_voice', (s.bossVoiceVolume ?? 0.95) * Math.max(0.4, s.bossVolume ?? 0.92) * 0.92);
+    setBus('crowd_voice', (s.crowdVoiceVolume ?? 0.64) * Math.max(0.2, s.combatVolume) * 0.58);
     setBus('environment', s.environmentVolume * 0.56);
     setBus('weather', (s.weatherVolume ?? 0.72) * s.environmentVolume * 0.48);
-    setBus('character', s.sfxVolume * 0.68);
-    setBus('movement', s.sfxVolume * 0.84);
-    setBus('boss', (s.bossVolume ?? 0.92) * Math.max(0.35, s.combatVolume) * 0.62);
-    setBus('weapons', (s.sfxVolume * 0.5 + s.combatVolume * 0.5) * 0.54);
-    setBus('combat', s.combatVolume * 0.58);
-    setBus('skills', (s.sfxVolume * 0.45 + s.combatVolume * 0.55) * 0.64);
-    setBus('ui', s.sfxVolume * 0.55);
-    setBus('cinematic', Math.max(s.sfxVolume, s.combatVolume) * 0.64);
+    setBus('character', s.sfxVolume * 0.74);
+    setBus('movement', s.sfxVolume * 0.88);
+    setBus('boss', (s.bossVolume ?? 0.92) * Math.max(0.35, s.combatVolume) * 0.9);
+    setBus('weapons', (s.sfxVolume * 0.5 + s.combatVolume * 0.5) * 0.82);
+    setBus('combat', s.combatVolume * 0.92);
+    setBus('skills', (s.sfxVolume * 0.45 + s.combatVolume * 0.55) * 0.88);
+    setBus('ui', s.sfxVolume * 0.58);
+    setBus('cinematic', Math.max(s.sfxVolume, s.combatVolume) * 0.92);
   }
 
   public getBusNode(bus: AudioBusName): AudioNode | null {

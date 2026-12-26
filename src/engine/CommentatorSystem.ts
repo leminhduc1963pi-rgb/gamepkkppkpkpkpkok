@@ -52,6 +52,8 @@ interface QueuedComment {
 }
 
 const STORAGE_KEY = 'omega_commentator_settings_v1';
+const COMMENTATOR_SEEN_KEY = 'omega_commentator_seen_texts_v2';
+const MAX_PERSISTED_COMMENTATOR_SEEN = 300;
 
 export const DEFAULT_COMMENTATOR_SETTINGS: CommentatorSettings = {
   enabled: true,
@@ -108,11 +110,24 @@ function normalizeLineKey(s: string): string {
     .trim();
 }
 
+function cryptoRand(): number {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] / 0x100000000;
+    }
+  } catch {
+    // Fallback
+  }
+  return Math.random();
+}
+
 function pickFreshLine(items: string[], recentNorms: string[]): string {
   if (items.length === 0) return '';
   const fresh = items.filter((item) => !recentNorms.includes(normalizeLineKey(item)));
   const pool = fresh.length > 0 ? fresh : items;
-  return pool[Math.floor(Math.random() * pool.length)] || pool[0] || '';
+  return pool[Math.floor(cryptoRand() * pool.length)] || pool[0] || '';
 }
 
 export class CommentatorSystem {
@@ -140,6 +155,41 @@ export class CommentatorSystem {
 
   constructor() {
     this.settings = this.loadSettings();
+    this.loadSeenTexts();
+  }
+
+  private loadSeenTexts() {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      const raw = window.localStorage.getItem(COMMENTATOR_SEEN_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        this.recentTexts = parsed.slice(-MAX_PERSISTED_COMMENTATOR_SEEN).map(String);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private saveSeenTexts() {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      window.localStorage.setItem(
+        COMMENTATOR_SEEN_KEY,
+        JSON.stringify(this.recentTexts.slice(-MAX_PERSISTED_COMMENTATOR_SEEN)),
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  public reshuffle(clearPersisted = false) {
+    this.lastEventAt.clear();
+    if (clearPersisted) {
+      this.recentTexts = [];
+      this.saveSeenTexts();
+    }
   }
 
   private loadSettings(): CommentatorSettings {
@@ -324,8 +374,14 @@ export class CommentatorSystem {
     const estDurationMs = Math.max(1800, Math.min(3600, words * 220));
     this.busyUntil = now + estDurationMs + 900;
 
-    this.recentTexts.push(normalizeLineKey(top.text));
-    if (this.recentTexts.length > 32) this.recentTexts.shift();
+    const norm = normalizeLineKey(top.text);
+    if (!this.recentTexts.includes(norm)) {
+      this.recentTexts.push(norm);
+      if (this.recentTexts.length > MAX_PERSISTED_COMMENTATOR_SEEN) {
+        this.recentTexts.splice(0, this.recentTexts.length - MAX_PERSISTED_COMMENTATOR_SEEN);
+      }
+      this.saveSeenTexts();
+    }
 
     const speaker =
       top.role === 'main'

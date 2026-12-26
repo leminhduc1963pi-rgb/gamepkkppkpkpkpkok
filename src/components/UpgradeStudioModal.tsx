@@ -6,9 +6,12 @@ import {
   Copy,
   Cpu,
   Film,
+  FolderOpen,
   Mic,
+  Pause,
   Play,
   ShieldCheck,
+  Shuffle,
   Sparkles,
   Square,
   Trash2,
@@ -17,6 +20,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { BackgroundRuntimeStatus } from '../engine/BackgroundRuntimeEngine';
 import { BENCHMARK_SCENARIOS, BenchmarkResult, BenchmarkScenarioId } from '../engine/BenchmarkEngine';
 import {
   CommentatorFrequency,
@@ -32,11 +36,13 @@ import {
   AvSyncProbeReport,
   VideoAudioSourceMode,
   VideoCodecFamily,
+  VideoCommentaryLang,
   VideoContainerFormat,
   VideoExportConfig,
   VideoExportStatus,
   VideoFpsPreset,
   VideoResolutionPreset,
+  VideoSubtitleMode,
 } from '../engine/VideoExportEngine';
 import {
   fetchTtsBackendStatus,
@@ -51,6 +57,16 @@ import { GraphicsQuality } from '../types/game';
 
 type StudioTab = 'crowd' | 'voices' | 'video' | 'benchmark' | 'qa';
 
+export interface BatchExportProgress {
+  active: boolean;
+  paused: boolean;
+  currentIndex: number;
+  total: number;
+  completed: number;
+  failed: number;
+  lastFilename?: string;
+}
+
 interface UpgradeStudioModalProps {
   open: boolean;
   onClose: () => void;
@@ -59,6 +75,9 @@ interface UpgradeStudioModalProps {
   onToggleSyncedRecord: () => void;
   onQualityChange: (q: GraphicsQuality) => void;
   onToast: (msg: string) => void;
+  batchProgress?: BatchExportProgress | null;
+  onPauseResumeBatch?: () => void;
+  onStopBatch?: () => void;
 }
 
 const QUALITY_OPTIONS: Array<{ id: GraphicsQuality; label: string; note: string }> = [
@@ -77,6 +96,9 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
   onToggleSyncedRecord,
   onQualityChange,
   onToast,
+  batchProgress,
+  onPauseResumeBatch,
+  onStopBatch,
 }) => {
   const [tab, setTab] = useState<StudioTab>('crowd');
   const [quality, setQuality] = useState<GraphicsQuality>('high');
@@ -93,6 +115,15 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
   const [previewingTts, setPreviewingTts] = useState(false);
   const [avProbe, setAvProbe] = useState<AvSyncProbeReport | null>(null);
   const [probingSync, setProbingSync] = useState(false);
+  const [deckStats, setDeckStats] = useState<{
+    loadedLines: number;
+    totalLibraryLines: number;
+    seenCount: number;
+    categoriesLoaded: number;
+    totalCategories: number;
+    languageMode: VideoCommentaryLang;
+  } | null>(null);
+  const [bgStatus, setBgStatus] = useState<BackgroundRuntimeStatus | null>(null);
 
   const [benchResults, setBenchResults] = useState<BenchmarkResult[]>([]);
   const [runningBench, setRunningBench] = useState(false);
@@ -114,6 +145,8 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
       setVideoConfig(api.getVideoConfig());
       setTtsConfig(api.getTtsConfig());
       setVideoStatus(api.getVideoStatus());
+      setDeckStats(api.getCommentaryDeckStats());
+      setBgStatus(api.getBackgroundRuntimeStatus());
     };
     syncNow();
     const id = window.setInterval(syncNow, recording ? 180 : 450);
@@ -587,15 +620,23 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     </button>
                     <button
                       onClick={onToggleSyncedRecord}
-                      disabled={!recording && !videoStatus?.webCodecsSupported}
+                      disabled={!recording && !batchProgress?.active && !videoStatus?.webCodecsSupported}
                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50 ${
-                        recording
+                        recording || batchProgress?.active
                           ? 'bg-rose-600 hover:bg-rose-500 border-rose-300 text-white'
                           : 'bg-emerald-700 hover:bg-emerald-600 border-emerald-400 text-white'
                       }`}
                     >
-                      {recording ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      {recording ? 'Hủy Kết Xuất' : 'Bắt Đầu Xuất Video'}
+                      {recording || batchProgress?.active ? (
+                        <Square className="w-3.5 h-3.5" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" />
+                      )}
+                      {recording || batchProgress?.active
+                        ? 'Hủy Kết Xuất'
+                        : videoConfig.batchCount > 1
+                          ? `Xuất Hàng Loạt ${videoConfig.batchCount.toLocaleString('vi-VN')} Clip`
+                          : 'Bắt Đầu Xuất Video'}
                     </button>
                   </div>
                 </div>
@@ -791,6 +832,284 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                     </span>
                   )}
                 </div>
+
+                {/* Ngôn Ngữ BLV, Phụ Đề (VietSub / EngSub) & Kho 21.5K Bình Luận */}
+                <div className="rounded-md border border-[#8a7243]/45 bg-[#18130e] p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-[#f3d58a]">
+                      Ngôn Ngữ BLV &amp; Phụ Đề Video (Random Kho 21.5K Câu Chống Lặp F5)
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      {deckStats && (
+                        <span className="font-mono-tabular text-[#b9aa8a]">
+                          Đã nạp {deckStats.loadedLines.toLocaleString('vi-VN')}/{deckStats.totalLibraryLines.toLocaleString('vi-VN')} ({deckStats.categoriesLoaded}/{deckStats.totalCategories} chủ đề) · Đã dùng {deckStats.seenCount.toLocaleString('vi-VN')} câu
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={recording || Boolean(batchProgress?.active)}
+                        onClick={() => {
+                          const nextStats = api.reshuffleCommentaryDeck(false);
+                          setDeckStats(nextStats);
+                          onToast('Đã đảo ngẫu nhiên lại toàn bộ kho 21.5K bình luận!');
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#2a2117] hover:bg-[#3b2f21] border border-[#8a7243]/60 text-[#f3d58a] font-semibold disabled:opacity-50"
+                      >
+                        <Shuffle className="w-3 h-3" /> Đảo Ngẫu Nhiên 21.5K
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-[#b9aa8a]">Ngôn Ngữ BLV (Voiceover)</span>
+                      <select
+                        value={videoConfig.commentaryLang}
+                        disabled={recording || Boolean(batchProgress?.active)}
+                        onChange={(e) => {
+                          const nextLang = e.target.value as VideoCommentaryLang;
+                          api.setCommentaryLanguage(nextLang);
+                          updateVideo({ commentaryLang: nextLang });
+                          if (ttsConfig?.provider === 'edge') {
+                            const isFemale = /HoaiMy|Aria/i.test(ttsConfig.voice);
+                            const nextVoice =
+                              nextLang === 'en'
+                                ? isFemale
+                                  ? 'en-US-AriaNeural'
+                                  : 'en-US-GuyNeural'
+                                : isFemale
+                                  ? 'vi-VN-HoaiMyNeural'
+                                  : 'vi-VN-NamMinhNeural';
+                            updateTts({ voice: nextVoice });
+                          }
+                          setDeckStats(api.getCommentaryDeckStats());
+                        }}
+                        className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
+                      >
+                        <option value="vi">BLV Tiếng Việt (21.5K câu VN · Nam Minh / Hoài My)</option>
+                        <option value="en">BLV Tiếng Anh (21.5K câu EN · Guy / Aria)</option>
+                        <option value="both">Song Ngữ Anh + Việt (43K câu luân phiên)</option>
+                      </select>
+                    </label>
+
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-[#b9aa8a]">Phụ Đề Đốt Thẳng Vào Video (VietSub / EngSub)</span>
+                      <select
+                        value={videoConfig.subtitleMode}
+                        disabled={recording || Boolean(batchProgress?.active)}
+                        onChange={(e) => updateVideo({ subtitleMode: e.target.value as VideoSubtitleMode })}
+                        className="w-full rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1.5 text-xs"
+                      >
+                        <option value="vi">VietSub (Phụ đề Tiếng Việt)</option>
+                        <option value="en">EngSub (Phụ đề Tiếng Anh)</option>
+                        <option value="both">Song Ngữ (VietSub + EngSub 2 dòng)</option>
+                        <option value="off">Tắt phụ đề trên video</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Chế Độ Kết Xuất Hàng Loạt Liên Tục (1.000 -> 10.000 Clip) */}
+                <div className="rounded-md border border-amber-500/35 bg-[#17120c] p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-[#f3d58a]">
+                      Kết Xuất Liên Tục Hàng Loạt (Tự Đảo Bình Luận Mới Mỗi Clip · Lưu Cấu Hình Tự Động)
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[#efe6cf] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        disabled={recording || Boolean(batchProgress?.active)}
+                        checked={videoConfig.autoDownloadBatch}
+                        onChange={(e) => updateVideo({ autoDownloadBatch: e.target.checked })}
+                        className="accent-emerald-400"
+                      />
+                      Tự động tải xuống từng clip
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[1, 10, 50, 100, 1000, 10000].map((preset) => {
+                      const active = videoConfig.batchCount === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={recording || Boolean(batchProgress?.active)}
+                          onClick={() => updateVideo({ batchCount: preset })}
+                          className={`px-2.5 py-1 rounded border text-xs font-mono-tabular font-bold transition-colors disabled:opacity-50 ${
+                            active
+                              ? 'bg-amber-600 border-amber-300 text-white'
+                              : 'bg-[#221b14] border-[#8a7243]/50 text-[#efe6cf] hover:bg-[#31261b]'
+                          }`}
+                        >
+                          {preset.toLocaleString('vi-VN')} clip
+                        </button>
+                      );
+                    })}
+                    <label className="inline-flex items-center gap-1.5 ml-auto text-xs text-[#b9aa8a]">
+                      <span>Số lượng tùy chỉnh:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10000}
+                        disabled={recording || Boolean(batchProgress?.active)}
+                        value={videoConfig.batchCount}
+                        onChange={(e) => {
+                          const v = Math.min(10000, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                          updateVideo({ batchCount: v });
+                        }}
+                        className="w-24 rounded bg-[#1b1510] border border-[#8a7243]/60 px-2 py-1 text-xs font-mono-tabular text-[#efe6cf]"
+                      />
+                    </label>
+                  </div>
+
+                  {batchProgress && batchProgress.active && (
+                    <div className="rounded border border-emerald-500/45 bg-[#0f1914] p-2.5 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular">
+                        <span className="font-bold text-emerald-300">
+                          {batchProgress.paused ? 'ĐANG TẠM DỪNG' : 'ĐANG CHẠY HÀNG ĐỢI'}: Clip #
+                          {batchProgress.currentIndex.toLocaleString('vi-VN')} /{' '}
+                          {batchProgress.total.toLocaleString('vi-VN')} · Xong:{' '}
+                          {batchProgress.completed.toLocaleString('vi-VN')} · Lỗi: {batchProgress.failed}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={onPauseResumeBatch}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 border border-amber-300 text-white text-[11px] font-bold"
+                          >
+                            {batchProgress.paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                            {batchProgress.paused ? 'Tiếp Tục' : 'Tạm Dừng'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onStopBatch}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 border border-rose-300 text-white text-[11px] font-bold"
+                          >
+                            <Square className="w-3 h-3" /> Dừng Hàng Đợi
+                          </button>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded bg-slate-900 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-400 transition-all duration-300"
+                          style={{
+                            width: `${Math.max(1, Math.min(100, (batchProgress.completed / Math.max(1, batchProgress.total)) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                      {batchProgress.lastFilename && (
+                        <div className="text-[10px] text-[#9ec5b2] font-mono-tabular truncate">
+                          File gần nhất: {batchProgress.lastFilename}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 5 Công Nghệ Chạy Nền Đa Nhiệm & Tự Động Lưu Thẳng Vào Máy */}
+                {bgStatus && (
+                  <div className="rounded-md border border-sky-500/35 bg-[#0f161f] p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-sky-200">
+                          Chạy Nền Đa Nhiệm — 5 Công Nghệ Chống Dừng Khi Chuyển Tab / Mở App Khác
+                        </div>
+                        <div className="text-[11px] text-[#9db0c4]">
+                          Giữ game &amp; hàng đợi xuất video chạy liên tục bằng Worker Clock, Wake Lock, Web Lock, Audio Keep-Alive và ghi thẳng thư mục máy tính.
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-xs font-bold text-[#efe6cf] cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={bgStatus.enabled}
+                          onChange={(e) => {
+                            api.setBackgroundRuntimeEnabled(e.target.checked);
+                            setBgStatus(api.getBackgroundRuntimeStatus());
+                            onToast(
+                              e.target.checked
+                                ? 'Đã bật 5 công nghệ chạy nền đa nhiệm!'
+                                : 'Đã tắt giữ chạy nền chủ động.',
+                            );
+                          }}
+                          className="accent-sky-400"
+                        />
+                        Bật Chạy Nền
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px]">
+                      <div className="rounded border border-sky-400/25 bg-[#0a1017] px-2 py-1.5">
+                        <div className="text-[#8ea5bc]">1. Worker Clock</div>
+                        <div className={bgStatus.workerClockActive ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
+                          {bgStatus.workerClockActive ? 'Sẵn sàng' : 'Fallback'}
+                        </div>
+                      </div>
+                      <div className="rounded border border-sky-400/25 bg-[#0a1017] px-2 py-1.5">
+                        <div className="text-[#8ea5bc]">2. Wake Lock</div>
+                        <div className={bgStatus.wakeLockActive ? 'text-emerald-300 font-bold' : 'text-slate-300'}>
+                          {bgStatus.wakeLockActive ? 'Đang khóa thức' : bgStatus.wakeLockSupported ? 'Chờ tương tác' : 'Không hỗ trợ'}
+                        </div>
+                      </div>
+                      <div className="rounded border border-sky-400/25 bg-[#0a1017] px-2 py-1.5">
+                        <div className="text-[#8ea5bc]">3. Web Lock</div>
+                        <div className={bgStatus.webLockActive ? 'text-emerald-300 font-bold' : 'text-slate-300'}>
+                          {bgStatus.webLockActive ? 'Chống đóng băng' : bgStatus.webLockSupported ? 'Sẵn sàng' : 'Không hỗ trợ'}
+                        </div>
+                      </div>
+                      <div className="rounded border border-sky-400/25 bg-[#0a1017] px-2 py-1.5">
+                        <div className="text-[#8ea5bc]">4. Audio Anchor</div>
+                        <div className={bgStatus.audioKeepAliveActive ? 'text-emerald-300 font-bold' : 'text-slate-300'}>
+                          {bgStatus.audioKeepAliveActive ? 'Đang neo nền' : 'Chờ click'}
+                        </div>
+                      </div>
+                      <div className="rounded border border-sky-400/25 bg-[#0a1017] px-2 py-1.5">
+                        <div className="text-[#8ea5bc]">5. Ghi Thẳng Đĩa</div>
+                        <div className={bgStatus.folderConnected ? 'text-emerald-300 font-bold truncate' : 'text-slate-300'}>
+                          {bgStatus.folderConnected ? bgStatus.folderName || 'Đã nối' : 'Tải trình duyệt'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void api.pickExportDirectory().then((res) => {
+                              setBgStatus(api.getBackgroundRuntimeStatus());
+                              if (res.ok && res.name) {
+                                onToast(`Đã kết nối thư mục lưu trực tiếp: "${res.name}" — xuất 1.000–10.000 clip không bị chặn tải!`);
+                              } else if (res.error && !/abort|cancel|hủy/i.test(res.error)) {
+                                onToast(res.error);
+                              }
+                            });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 border border-sky-400/60 text-white font-semibold"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          {bgStatus.folderConnected ? 'Đổi Thư Mục Lưu' : 'Chọn Thư Mục Lưu Trực Tiếp'}
+                        </button>
+                        {bgStatus.folderConnected && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              api.clearExportDirectory();
+                              setBgStatus(api.getBackgroundRuntimeStatus());
+                              onToast('Đã ngắt thư mục — chuyển về tải tự động qua trình duyệt.');
+                            }}
+                            className="px-2 py-1 rounded bg-[#1d2630] hover:bg-[#2a3644] border border-sky-400/35 text-sky-200 font-semibold"
+                          >
+                            Bỏ Thư Mục
+                          </button>
+                        )}
+                      </div>
+                      <span className="font-mono-tabular text-[#9db0c4]">
+                        Ghi thẳng: {bgStatus.directSavedCount} · Tải browser: {bgStatus.fallbackDownloadCount} · Nhịp nền: {bgStatus.backgroundTicks.toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {videoStatus && videoStatus.isRecording && (
                   <div className="rounded border border-amber-500/40 bg-[#1a130b] p-3 space-y-2">
@@ -1062,11 +1381,11 @@ export const UpgradeStudioModal: React.FC<UpgradeStudioModalProps> = ({
                       <span>Kịch bản lời thoại (hỗ trợ mốc thời gian dạng `00:04 | Lời thoại...` hoặc viết nhiều dòng)</span>
                       <button
                         type="button"
-                        disabled={recording}
-                        onClick={() => updateTts({ scriptText: api.generateTtsBattleScript() })}
+                        disabled={recording || Boolean(batchProgress?.active)}
+                        onClick={() => updateTts({ scriptText: api.generateTtsBattleScript(videoConfig?.commentaryLang) })}
                         className="px-2 py-0.5 rounded bg-[#272017] hover:bg-[#382d1f] border border-[#8a7243]/60 text-[#f3d58a] font-semibold"
                       >
-                        Tạo Kịch Bản Từ Trận Đấu
+                        Random Kịch Bản 21.5K ({videoConfig?.commentaryLang === 'en' ? 'EN' : videoConfig?.commentaryLang === 'both' ? 'VI·EN' : 'VI'})
                       </button>
                     </div>
                     <textarea

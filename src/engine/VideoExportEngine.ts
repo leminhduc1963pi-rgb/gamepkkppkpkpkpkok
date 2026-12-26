@@ -8,7 +8,12 @@ import {
   Muxer as WebmMuxer,
   StreamTarget as WebmStreamTarget,
 } from 'webm-muxer';
+import {
+  EXPORT_CEILING,
+  processOfflineBufferAntiClip,
+} from './AudioAntiClipGuard';
 import { AudioDirector, RecordedDirectorAudioEvent } from './AudioDirector';
+import { backgroundRuntime } from './BackgroundRuntimeEngine';
 import type { RecordedBankSample } from './AudioAssetBank';
 import { computeSkillAudioFingerprint, SkillAudioContextHint } from './SkillAudioEngine';
 import {
@@ -48,6 +53,16 @@ export type VideoAudioSourceMode = 'full_mix' | 'sfx_music_only' | 'voice_commen
 export type VideoCodecFamily = 'auto' | 'avc' | 'hevc' | 'av1' | 'vp9' | 'vp8';
 export type VideoContainerFormat = 'mp4' | 'webm';
 export type VideoExportMode = 'offline_webcodecs';
+export type VideoCommentaryLang = 'vi' | 'en' | 'both';
+export type VideoSubtitleMode = 'off' | 'vi' | 'en' | 'both';
+
+export interface OfflineSubtitleOverlay {
+  speaker: string;
+  role: 'commentator' | 'ally' | 'enemy' | 'boss';
+  text: string;
+  langTag?: 'VI' | 'EN' | 'VI·EN';
+  secondaryText?: string;
+}
 
 export interface VideoExportConfig {
   resolution: VideoResolutionPreset;
@@ -59,6 +74,10 @@ export interface VideoExportConfig {
   exportMode: VideoExportMode;
   clipDurationSec: number;
   includeHud: boolean;
+  commentaryLang: VideoCommentaryLang;
+  subtitleMode: VideoSubtitleMode;
+  batchCount: number;
+  autoDownloadBatch: boolean;
 }
 
 export interface VideoExportLogEntry {
@@ -287,6 +306,7 @@ export interface OfflineHudFrameData {
     heroLine?: string;
     remainingSec: number;
   } | null;
+  activeSubtitle?: OfflineSubtitleOverlay | null;
 }
 
 export interface OfflineExportCallbacks {
@@ -294,6 +314,8 @@ export interface OfflineExportCallbacks {
   director: AudioDirector;
   isSoftwareGl: boolean;
   maxRenderDim?: number;
+  batchClipIndex?: number;
+  batchTotal?: number;
   onApplyRenderSize?: (w: number, h: number) => () => void;
   prepareOfflineFramePipeline?: (
     w: number,
@@ -329,6 +351,8 @@ export interface OfflineExportCallbacks {
   onError: (message: string) => void;
 }
 
+const VIDEO_EXPORT_CONFIG_KEY = 'omega_video_export_config_v1';
+
 export const DEFAULT_VIDEO_EXPORT_CONFIG: VideoExportConfig = {
   resolution: '1080p',
   fps: 60,
@@ -339,7 +363,58 @@ export const DEFAULT_VIDEO_EXPORT_CONFIG: VideoExportConfig = {
   exportMode: 'offline_webcodecs',
   clipDurationSec: 30,
   includeHud: true,
+  commentaryLang: 'vi',
+  subtitleMode: 'vi',
+  batchCount: 1,
+  autoDownloadBatch: true,
 };
+
+function loadPersistedVideoConfig(): VideoExportConfig {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_VIDEO_EXPORT_CONFIG };
+  }
+  try {
+    const raw = window.localStorage.getItem(VIDEO_EXPORT_CONFIG_KEY);
+    if (!raw) return { ...DEFAULT_VIDEO_EXPORT_CONFIG };
+    const p = JSON.parse(raw) as Partial<VideoExportConfig>;
+    const lang: VideoCommentaryLang =
+      p.commentaryLang === 'en' || p.commentaryLang === 'both' || p.commentaryLang === 'vi'
+        ? p.commentaryLang
+        : DEFAULT_VIDEO_EXPORT_CONFIG.commentaryLang;
+    const subMode: VideoSubtitleMode =
+      p.subtitleMode === 'off' || p.subtitleMode === 'vi' || p.subtitleMode === 'en' || p.subtitleMode === 'both'
+        ? p.subtitleMode
+        : DEFAULT_VIDEO_EXPORT_CONFIG.subtitleMode;
+    return {
+      ...DEFAULT_VIDEO_EXPORT_CONFIG,
+      ...p,
+      exportMode: 'offline_webcodecs',
+      commentaryLang: lang,
+      subtitleMode: subMode,
+      clipDurationSec: Math.min(7200, Math.max(1, Number(p.clipDurationSec ?? DEFAULT_VIDEO_EXPORT_CONFIG.clipDurationSec) || 30)),
+      batchCount: Math.min(10000, Math.max(1, Math.round(Number(p.batchCount ?? DEFAULT_VIDEO_EXPORT_CONFIG.batchCount) || 1))),
+      autoDownloadBatch: typeof p.autoDownloadBatch === 'boolean' ? p.autoDownloadBatch : true,
+    };
+  } catch {
+    return { ...DEFAULT_VIDEO_EXPORT_CONFIG };
+  }
+}
+
+function savePersistedVideoConfig(cfg: VideoExportConfig) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(VIDEO_EXPORT_CONFIG_KEY, JSON.stringify(cfg));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function resolveMatchingEdgeVoice(currentVoice: string, lang: VideoCommentaryLang): string {
+  const isFemale = /HoaiMy|Aria/i.test(currentVoice);
+  if (lang === 'en') return isFemale ? 'en-US-AriaNeural' : 'en-US-GuyNeural';
+  if (lang === 'vi') return isFemale ? 'vi-VN-HoaiMyNeural' : 'vi-VN-NamMinhNeural';
+  return currentVoice || 'vi-VN-NamMinhNeural';
+}
 
 export const RESOLUTION_DIMENSIONS: Record<VideoResolutionPreset, { w: number; h: number; label: string }> = {
   '720p': { w: 1280, h: 720, label: '1280×720 (HD 16:9)' },
@@ -638,8 +713,11 @@ const _yieldWaiters: Array<() => void> = [];
 let _yieldChannel: MessageChannel | null = null;
 
 function yieldZeroDelayMacrotask(): Promise<void> {
+  if (backgroundRuntime.isTabHidden()) {
+    return backgroundRuntime.sleepUnthrottled(0);
+  }
   if (typeof MessageChannel === 'undefined') {
-    return new Promise((resolve) => window.setTimeout(resolve, 0));
+    return backgroundRuntime.sleepUnthrottled(0);
   }
   if (!_yieldChannel) {
     _yieldChannel = new MessageChannel();
@@ -659,9 +737,9 @@ function yieldZeroDelayMacrotask(): Promise<void> {
 
 export class VideoExportEngine {
   private byteCount = 0;
-  private config: VideoExportConfig = { ...DEFAULT_VIDEO_EXPORT_CONFIG };
+  private config: VideoExportConfig = loadPersistedVideoConfig();
   private ttsConfig: OfflineTtsConfig = { ...DEFAULT_OFFLINE_TTS_CONFIG };
-  private codecInfo = selectSupportedCodec();
+  private codecInfo = selectSupportedCodec(this.config.codec, this.config.container);
   private lastDurationSec = 0;
   private lastDriftMs = 0;
   private lastVideoTracks = 0;
@@ -720,7 +798,9 @@ export class VideoExportEngine {
       ...patch,
       exportMode: 'offline_webcodecs',
       clipDurationSec: Math.min(7200, Math.max(1, patch.clipDurationSec ?? this.config.clipDurationSec)),
+      batchCount: Math.min(10000, Math.max(1, Math.round(patch.batchCount ?? this.config.batchCount))),
     };
+    savePersistedVideoConfig(this.config);
     this.codecInfo = selectSupportedCodec(this.config.codec, this.config.container);
   }
 
@@ -1560,6 +1640,84 @@ export class VideoExportEngine {
       }
     }
 
+    if (this.config.subtitleMode !== 'off' && hud.activeSubtitle && !hud.cutscene) {
+      this.drawBurnedSubtitleBar(ctx, w, h, hud.activeSubtitle, s, true);
+    }
+
+    ctx.restore();
+  }
+
+  private drawBurnedSubtitleBar(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    sub: OfflineSubtitleOverlay,
+    s: number,
+    hasHud: boolean,
+  ) {
+    if (!sub || !sub.text.trim()) return;
+    ctx.save();
+    const isPortrait = h > w * 1.1;
+    const maxW = Math.min(w - Math.round(48 * s), Math.round((isPortrait ? 660 : 880) * s));
+    const hasSecondary = Boolean(sub.secondaryText && sub.secondaryText.trim());
+    const boxH = Math.round((hasSecondary ? 86 : 62) * s);
+    const boxX = Math.round((w - maxW) * 0.5);
+    const bottomMargin = hasHud ? Math.round((isPortrait ? 205 : 138) * s) : Math.round(48 * s);
+    const boxY = Math.max(Math.round(24 * s), h - bottomMargin - boxH);
+
+    // Translucent dark rounded capsule with subtle gold/role border
+    const r = Math.round(12 * s);
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, maxW, boxH, r);
+    ctx.fillStyle = 'rgba(10, 8, 6, 0.80)';
+    ctx.fill();
+    const accentColor =
+      sub.role === 'boss'
+        ? '#f87171'
+        : sub.role === 'enemy'
+          ? '#fb923c'
+          : sub.role === 'commentator'
+            ? '#fcd34d'
+            : '#34d399';
+    ctx.lineWidth = Math.max(1.5, 2 * s);
+    ctx.strokeStyle = accentColor;
+    ctx.stroke();
+
+    const badgeText =
+      this.config.subtitleMode === 'en'
+        ? 'ENGSUB'
+        : this.config.subtitleMode === 'both'
+          ? 'VI·EN'
+          : 'VIETSUB';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(11 * s)}px Inter, system-ui, sans-serif`;
+    const tagStr = `[${badgeText}] ${sub.speaker}`;
+    ctx.fillStyle = accentColor;
+    ctx.fillText(tagStr, boxX + Math.round(16 * s), boxY + Math.round(19 * s), maxW - Math.round(32 * s));
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff9eb';
+    ctx.font = `800 ${Math.round((isPortrait ? 18 : 16.5) * s)}px Inter, system-ui, sans-serif`;
+    ctx.shadowColor = 'rgba(0,0,0,0.92)';
+    ctx.shadowBlur = Math.round(5 * s);
+    ctx.fillText(
+      sub.text,
+      w * 0.5,
+      boxY + Math.round((hasSecondary ? 44 : 42) * s),
+      maxW - Math.round(32 * s),
+    );
+
+    if (hasSecondary && sub.secondaryText) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `600 ${Math.round((isPortrait ? 13 : 12.5) * s)}px Inter, system-ui, sans-serif`;
+      ctx.fillText(
+        sub.secondaryText,
+        w * 0.5,
+        boxY + Math.round(67 * s),
+        maxW - Math.round(32 * s),
+      );
+    }
     ctx.restore();
   }
 
@@ -2103,7 +2261,7 @@ export class VideoExportEngine {
             rs.buffer = realBuf;
             rs.playbackRate.value = isCrit || isClash ? 0.8 + (i % 4) * 0.04 : isSwing ? 0.88 + (i % 3) * 0.04 : 0.84 + (i % 5) * 0.04;
             const rg = offlineCtx.createGain();
-            rg.gain.setValueAtTime(Math.min(0.56, amp * (isCrit || isClash ? 0.5 : isSwing ? 0.34 : 0.44)), t0);
+            rg.gain.setValueAtTime(Math.min(0.88, amp * (isCrit || isClash ? 0.8 : isSwing ? 0.42 : 0.7)), t0);
             rs.connect(rg).connect(out);
             rs.start(t0);
             if (realBuf.duration > 1.05) rs.stop(Math.min(windowDurSec, t0 + 1.05));
@@ -2115,7 +2273,7 @@ export class VideoExportEngine {
               ks.buffer = kickBuf;
               ks.playbackRate.value = isCrit || isClash ? 0.78 : 0.82;
               const kg = offlineCtx.createGain();
-              kg.gain.setValueAtTime(Math.min(0.5, amp * (isCrit || isClash ? 0.44 : 0.38)), t0);
+              kg.gain.setValueAtTime(Math.min(0.78, amp * (isCrit || isClash ? 0.68 : 0.58)), t0);
               ks.connect(kg).connect(out);
               ks.start(t0);
               if (kickBuf.duration > 0.65) ks.stop(Math.min(windowDurSec, t0 + 0.65));
@@ -2124,13 +2282,13 @@ export class VideoExportEngine {
 
           if (isClash) {
             const isParry = ev.action === 'perfect_parry' || ev.action === 'parry_clang';
-            const boomDur = isParry ? 0.4 : 0.32;
+            const boomDur = isParry ? 0.44 : 0.36;
             const sub = offlineCtx.createOscillator();
             const sg = offlineCtx.createGain();
             sub.type = 'sine';
-            sub.frequency.setValueAtTime(isParry ? 128 : 116, t0);
-            sub.frequency.exponentialRampToValueAtTime(26, t0 + boomDur);
-            sg.gain.setValueAtTime(Math.min(0.32, amp * (isParry ? 0.3 : 0.26)), t0);
+            sub.frequency.setValueAtTime(isParry ? 132 : 120, t0);
+            sub.frequency.exponentialRampToValueAtTime(24, t0 + boomDur);
+            sg.gain.setValueAtTime(Math.min(0.44, amp * (isParry ? 0.4 : 0.35)), t0);
             sg.gain.exponentialRampToValueAtTime(0.0001, t0 + boomDur + 0.02);
             sub.connect(sg).connect(out);
             sub.start(t0);
@@ -2139,23 +2297,23 @@ export class VideoExportEngine {
             const slam = offlineCtx.createOscillator();
             const slg = offlineCtx.createGain();
             slam.type = 'triangle';
-            slam.frequency.setValueAtTime(isParry ? 168 : 152, t0);
-            slam.frequency.exponentialRampToValueAtTime(34, t0 + 0.24);
-            slg.gain.setValueAtTime(Math.min(0.18, amp * 0.14), t0);
-            slg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+            slam.frequency.setValueAtTime(isParry ? 172 : 158, t0);
+            slam.frequency.exponentialRampToValueAtTime(32, t0 + 0.26);
+            slg.gain.setValueAtTime(Math.min(0.28, amp * 0.22), t0);
+            slg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.27);
             slam.connect(slg).connect(out);
             slam.start(t0);
-            slam.stop(Math.min(windowDurSec, t0 + 0.26));
+            slam.stop(Math.min(windowDurSec, t0 + 0.28));
 
             const nSrc = offlineCtx.createBufferSource();
             nSrc.buffer = noiseBuf;
             const lp = offlineCtx.createBiquadFilter();
             lp.type = 'lowpass';
-            lp.frequency.setValueAtTime(isParry ? 1320 : 1120, t0);
-            lp.frequency.exponentialRampToValueAtTime(105, t0 + boomDur);
+            lp.frequency.setValueAtTime(isParry ? 1480 : 1240, t0);
+            lp.frequency.exponentialRampToValueAtTime(100, t0 + boomDur);
             lp.Q.setValueAtTime(0.8, t0);
             const ng = offlineCtx.createGain();
-            ng.gain.setValueAtTime(Math.min(0.24, amp * (isParry ? 0.22 : 0.18)), t0);
+            ng.gain.setValueAtTime(Math.min(0.32, amp * (isParry ? 0.28 : 0.24)), t0);
             ng.gain.exponentialRampToValueAtTime(0.0001, t0 + boomDur);
             nSrc.connect(lp).connect(ng).connect(out);
             nSrc.start(t0);
@@ -2802,6 +2960,8 @@ export class VideoExportEngine {
 
     this.offlineActive = true;
     this.offlineStopRequested = false;
+    backgroundRuntime.unlockKeepAliveFromGesture();
+    backgroundRuntime.setExportActive(true);
     this.offlineFramesDone = 0;
     this.offlineFramesTotal = totalFrames;
     this.offlineStageProgressPct = 1;
@@ -2841,8 +3001,21 @@ export class VideoExportEngine {
     // 0A + 0B. Preload /AUDIO/ SFX bank AND synthesize initial TTS script CONCURRENTLY (zero serial stall)
     const needsSfxMusicBank =
       this.config.audioMode === 'full_mix' || this.config.audioMode === 'sfx_music_only';
+    const isBatchMode = Boolean(opts.batchTotal && opts.batchTotal > 1);
     const usingDefaultScript = this.ttsConfig.scriptText.trim() === DEFAULT_TTS_SCRIPT.trim();
-    const wantsInitialTts = this.ttsConfig.enabled && this.ttsConfig.scriptText.trim().length > 0;
+    const matchedInitVoice =
+      this.ttsConfig.provider === 'edge'
+        ? resolveMatchingEdgeVoice(this.ttsConfig.voice, this.config.commentaryLang)
+        : this.ttsConfig.voice;
+    const effectiveInitTtsCfg: OfflineTtsConfig = {
+      ...this.ttsConfig,
+      voice: matchedInitVoice,
+    };
+    // In batch mode with default script, skip repeating the identical static intro line so each clip gets fresh randomized commentary from the 21.5K deck
+    const wantsInitialTts =
+      this.ttsConfig.enabled &&
+      this.ttsConfig.scriptText.trim().length > 0 &&
+      !(isBatchMode && usingDefaultScript);
     let ttsSegments: DecodedTtsSegment[] = [];
 
     if (needsSfxMusicBank || wantsInitialTts) {
@@ -2879,7 +3052,7 @@ export class VideoExportEngine {
         ? (async () => {
             try {
               const ttsRes = await synthesizeTtsSegmentsOffline(
-                this.ttsConfig,
+                effectiveInitTtsCfg,
                 (done, total) => {
                   this.offlinePhaseLabel = `Đang tổng hợp TTS (${done}/${total})...`;
                   opts.onProgress?.(this.getStatus(opts.director));
@@ -2952,13 +3125,14 @@ export class VideoExportEngine {
     let opfsWriteError: Error | null = null;
 
     try {
-      pipelineSession = opts.prepareOfflineFramePipeline!(dim.w, dim.h, totalFrames, this.config.includeHud);
+      const needsVisualOverlay = this.config.includeHud || this.config.subtitleMode !== 'off';
+      pipelineSession = opts.prepareOfflineFramePipeline!(dim.w, dim.h, totalFrames, needsVisualOverlay);
       const gpuHudSupported = typeof pipelineSession.setOfflineHudOverlayCanvas === 'function';
       const canZeroCopyGpu =
         opts.canvas.width === dim.w &&
         opts.canvas.height === dim.h &&
-        (!this.config.includeHud || gpuHudSupported);
-      const canGpuCompositeHud = canZeroCopyGpu && this.config.includeHud && gpuHudSupported;
+        (!needsVisualOverlay || gpuHudSupported);
+      const canGpuCompositeHud = canZeroCopyGpu && needsVisualOverlay && gpuHudSupported;
       const compCtx = canZeroCopyGpu ? null : this.getOrCreateCompositionCanvas(dim.w, dim.h);
       const compCanvas = canZeroCopyGpu ? null : this.offlineCanvas!;
       const probeCanvas = canZeroCopyGpu ? null : document.createElement('canvas');
@@ -2977,7 +3151,13 @@ export class VideoExportEngine {
 
       const ext = useContainer;
       const exportStamp = Date.now();
-      const filename = `omega-realm-${this.config.resolution}-${fps}fps-${activeVideo.family}-${exportStamp}.${ext}`;
+      const padLen = opts.batchTotal && opts.batchTotal >= 10000 ? 5 : 4;
+      const clipSuffix =
+        opts.batchTotal && opts.batchTotal > 1 && opts.batchClipIndex
+          ? `-clip-${String(opts.batchClipIndex).padStart(padLen, '0')}`
+          : '';
+      const langSuffix = this.config.commentaryLang === 'en' ? '-EN' : this.config.commentaryLang === 'both' ? '-VIEN' : '-VI';
+      const filename = `omega-realm-${this.config.resolution}-${fps}fps-${activeVideo.family}${langSuffix}${clipSuffix}-${exportStamp}.${ext}`;
 
       let finalizedBlob: Blob | null = null;
       const estimatedOutputBytes = (bitrateBps / 8) * this.config.clipDurationSec;
@@ -3207,29 +3387,29 @@ export class VideoExportEngine {
         ) {
           await new Promise<void>((resolve) => {
             let settled = false;
-            let timerId = 0;
+            let cancelTimer: (() => void) | null = null;
             const waiter = () => {
               if (settled) return;
               settled = true;
-              if (timerId) window.clearTimeout(timerId);
+              if (cancelTimer) cancelTimer();
               resolve();
             };
             dequeueWaiters.push(waiter);
-            timerId = window.setTimeout(() => {
+            cancelTimer = backgroundRuntime.scheduleTimeout(() => {
               if (!settled) {
                 const idx = dequeueWaiters.indexOf(waiter);
                 if (idx >= 0) dequeueWaiters.splice(idx, 1);
                 settled = true;
                 resolve();
               }
-            }, 16);
+            }, 12);
           });
         }
         if (this.offlineStopRequested || encoderFailure || opfsWriteError) break;
 
         const simTimeSec = i * fixedDt;
         const shouldRedrawGpuHud = canGpuCompositeHud && (i === 0 || i % hudUpdateStride === 0);
-        const stepHudNeed = canGpuCompositeHud ? shouldRedrawGpuHud : this.config.includeHud;
+        const stepHudNeed = canGpuCompositeHud ? shouldRedrawGpuHud : needsVisualOverlay;
         const hudData = pipelineSession.stepAndRenderFrame(
           fixedDt,
           simTimeSec,
@@ -3239,7 +3419,12 @@ export class VideoExportEngine {
             ? (liveHud) => {
                 gpuHudSurface.ctx.clearRect(0, 0, hudTexW, hudTexH);
                 if (liveHud) {
-                  this.drawOfflineHudOverlay(gpuHudSurface.ctx, hudTexW, hudTexH, liveHud, codecUpper, dim.label);
+                  if (this.config.includeHud) {
+                    this.drawOfflineHudOverlay(gpuHudSurface.ctx, hudTexW, hudTexH, liveHud, codecUpper, dim.label);
+                  } else if (this.config.subtitleMode !== 'off' && liveHud.activeSubtitle) {
+                    const subScale = Math.min(hudTexW / 1280, hudTexH / 720);
+                    this.drawBurnedSubtitleBar(gpuHudSurface.ctx, hudTexW, hudTexH, liveHud.activeSubtitle, Math.max(0.75, subScale), false);
+                  }
                 }
                 pipelineSession!.setOfflineHudOverlayCanvas!(gpuHudSurface.canvas, true);
               }
@@ -3292,8 +3477,13 @@ export class VideoExportEngine {
           compCtx.drawImage(opts.canvas, 0, 0, dim.w, dim.h);
 
           // Skip per-frame 2D HUD redraw when HUD is already GPU-composited into WebGL quad
-          if (!canGpuCompositeHud && this.config.includeHud && hudData) {
-            this.drawOfflineHudOverlay(compCtx, dim.w, dim.h, hudData, codecUpper, dim.label);
+          if (!canGpuCompositeHud && hudData) {
+            if (this.config.includeHud) {
+              this.drawOfflineHudOverlay(compCtx, dim.w, dim.h, hudData, codecUpper, dim.label);
+            } else if (this.config.subtitleMode !== 'off' && hudData.activeSubtitle) {
+              const subScale = Math.min(dim.w / 1280, dim.h / 720);
+              this.drawBurnedSubtitleBar(compCtx, dim.w, dim.h, hudData.activeSubtitle, Math.max(0.75, subScale), false);
+            }
           }
           // Sample motion hash via tiny 16×9 scratch canvas to avoid disabling GPU acceleration on compCanvas
           if (probeCtx && (i === 0 || i === 10 || i === 25)) {
@@ -3435,7 +3625,7 @@ export class VideoExportEngine {
       const needsAutoCommentary =
         wantsVoiceCommentary &&
         pipelineSession.buildAutoCommentaryScript &&
-        (ttsSegments.length === 0 || (this.ttsConfig.enabled && usingDefaultScript && renderedSec > 16));
+        (ttsSegments.length === 0 || isBatchMode || (this.ttsConfig.enabled && usingDefaultScript && renderedSec > 16));
 
       if (needsAutoCommentary && pipelineSession.buildAutoCommentaryScript) {
         const autoScriptRaw = pipelineSession.buildAutoCommentaryScript(telemetry, cues, renderedSec);
@@ -3456,12 +3646,15 @@ export class VideoExportEngine {
           opts.onProgress?.(this.getStatus(opts.director));
           try {
             const useGemini = this.ttsConfig.provider === 'gemini';
+            const autoVoice = useGemini
+              ? this.ttsConfig.voice
+              : resolveMatchingEdgeVoice(this.ttsConfig.voice || 'vi-VN-NamMinhNeural', this.config.commentaryLang);
             const autoTtsCfg: OfflineTtsConfig = {
               ...this.ttsConfig,
               enabled: true,
               scriptText: autoScript,
               provider: useGemini ? 'gemini' : 'edge',
-              voice: useGemini ? this.ttsConfig.voice : this.ttsConfig.voice || 'vi-VN-NamMinhNeural',
+              voice: autoVoice,
               voiceGain: Math.max(0.85, this.ttsConfig.voiceGain),
               duckingStrength: Math.max(0.55, this.ttsConfig.duckingStrength),
             };
@@ -3526,7 +3719,7 @@ export class VideoExportEngine {
           codec: resolvedAudio.codecString,
           sampleRate: audioSampleRate,
           numberOfChannels: 2,
-          bitrate: 192_000,
+          bitrate: 256_000,
         });
 
         const totalAudioFrames = Math.max(2048, Math.round(renderedSec * audioSampleRate));
@@ -3572,6 +3765,22 @@ export class VideoExportEngine {
           const ch0 = audioBuf.getChannelData(0);
           const ch1 = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : ch0;
           const maxEncodeLen = Math.min(winFrames, audioBuf.length);
+
+          // Studio anti-clip pass: DC blocker + 3ms look-ahead stereo-linked limiter
+          // + 4x inter-sample peak (ISP) trim below -1.2 dBFS + 5ms boundary de-click fade
+          const antiClip = processOfflineBufferAntiClip(ch0, ch1, audioSampleRate, {
+            ceiling: EXPORT_CEILING,
+            lookAheadMs: 3.0,
+            releaseMs: 48,
+            fadeInEdge: winIdx > 0,
+            fadeOutEdge: winIdx < totalWindows - 1,
+          });
+          this.logExport(
+            'info',
+            'CHỐNG_RÈ_OFFLINE',
+            `Đoạn ${winIdx + 1}/${totalWindows}: Peak ${antiClip.inputPeakDb.toFixed(1)}dB → ${antiClip.interSamplePeakDb.toFixed(1)}dB True-Peak · GR max -${antiClip.maxGainReductionDb.toFixed(1)}dB · Đã triệt tiêu ${antiClip.clipsPrevented} gai đỉnh.`,
+          );
+
           for (let offset = 0; offset < maxEncodeLen; offset += chunkFrames) {
             if (this.offlineStopRequested || audioEncoderError || audioEncoder.state !== 'configured') break;
             if (audioEncoder.encodeQueueSize > 16) {
@@ -3583,8 +3792,8 @@ export class VideoExportEngine {
             for (let k = 0; k < count; k++) {
               const s0 = ch0[offset + k];
               const s1 = ch1[offset + k];
-              planar[k] = Number.isFinite(s0) ? Math.max(-1, Math.min(1, s0)) : 0;
-              planar[count + k] = Number.isFinite(s1) ? Math.max(-1, Math.min(1, s1)) : 0;
+              planar[k] = Number.isFinite(s0) ? Math.max(-0.98, Math.min(0.98, s0)) : 0;
+              planar[count + k] = Number.isFinite(s1) ? Math.max(-0.98, Math.min(0.98, s1)) : 0;
             }
             const audioTsUs = Math.round(((startSample + offset) / audioSampleRate) * 1_000_000);
             const aData = new AudioData({
@@ -3740,6 +3949,10 @@ export class VideoExportEngine {
       pipelineSession?.restorePipeline();
       this.offlineActive = false;
       this.offlineStageProgressPct = 0;
+      const isOngoingBatch = Boolean(opts.batchTotal && opts.batchTotal > 1 && opts.batchClipIndex && opts.batchClipIndex < opts.batchTotal && !this.offlineStopRequested);
+      if (!isOngoingBatch) {
+        backgroundRuntime.setExportActive(false);
+      }
     }
   }
 

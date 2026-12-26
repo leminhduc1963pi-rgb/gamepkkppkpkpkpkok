@@ -63,12 +63,13 @@ import { RosterModal } from './components/RosterModal';
 import { ScenarioModal } from './components/ScenarioModal';
 import { SkillLibraryModal } from './components/SkillLibraryModal';
 import { StudioInspectorModal } from './components/StudioInspectorModal';
-import { UpgradeStudioModal } from './components/UpgradeStudioModal';
+import { BatchExportProgress, UpgradeStudioModal } from './components/UpgradeStudioModal';
 import { VirtualTouchOverlay } from './components/VirtualTouchOverlay';
 import { MinecraftReflexOverlay } from './components/MinecraftReflexOverlay';
 import { HubTabId, WebGameHubModal } from './components/WebGameHubModal';
 import { DEFAULT_APPEARANCE, INITIAL_INVENTORY, INITIAL_QUESTS } from './data/gameData';
 import { AudioDebugSnapshot, AudioSettings, DEFAULT_AUDIO_SETTINGS } from './engine/AudioTypes';
+import { backgroundRuntime } from './engine/BackgroundRuntimeEngine';
 import type { DialogueSubtitleItem } from './engine/BattleDialogueDirector';
 import { CHARACTER_DATABASE } from './engine/CharacterDatabase';
 import { getEvolutionTier } from './engine/EvolutionDatabase';
@@ -406,6 +407,17 @@ function GameAppInner() {
     detail: string;
   } | null>(null);
   const exportedUrlTimerRef = useRef<number | null>(null);
+  const [batchProgress, setBatchProgress] = useState<BatchExportProgress | null>(null);
+  const batchRunningRef = useRef(false);
+  const batchPausedRef = useRef(false);
+  const batchStopRef = useRef(false);
+  const batchTimerRef = useRef<(() => void) | null>(null);
+  const batchStatsRef = useRef<{ total: number; currentIndex: number; completed: number; failed: number }>({
+    total: 0,
+    currentIndex: 0,
+    completed: 0,
+    failed: 0,
+  });
   const [reflexOpen, setReflexOpen] = useState(false);
 
   const [openModal, setOpenModal] = useState<
@@ -1161,87 +1173,276 @@ function GameAppInner() {
     engine.setEquipmentStats(bonusAtk, bonusHp);
   }, [inventory]);
 
+  const triggerAutoDownloadBlob = useCallback((blob: Blob, filename: string, promptRevoke: boolean) => {
+    const url = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      backgroundRuntime.scheduleTimeout(() => {
+        if (a.parentNode) a.parentNode.removeChild(a);
+      }, 1500);
+    } catch {
+      // Manual download banner remains available for single-clip mode
+    }
+    if (promptRevoke) {
+      backgroundRuntime.scheduleTimeout(() => URL.revokeObjectURL(url), 2500);
+    }
+    return url;
+  }, []);
+
+  const saveBlobDirectOrDownload = useCallback(
+    async (blob: Blob, filename: string, promptRevoke: boolean): Promise<{ savedDirect: boolean; url: string | null }> => {
+      if (backgroundRuntime.hasOutputDirectory()) {
+        const wrote = await backgroundRuntime.tryWriteBlobToDirectory(blob, filename);
+        if (wrote) {
+          return { savedDirect: true, url: null };
+        }
+      }
+      const url = triggerAutoDownloadBlob(blob, filename, promptRevoke);
+      backgroundRuntime.notifyFallbackDownload();
+      return { savedDirect: false, url };
+    },
+    [triggerAutoDownloadBlob],
+  );
+
+  const handleStopBatch = useCallback(() => {
+    batchStopRef.current = true;
+    batchPausedRef.current = false;
+    batchRunningRef.current = false;
+    if (batchTimerRef.current) {
+      batchTimerRef.current();
+      batchTimerRef.current = null;
+    }
+    engineRef.current?.getUpgradeStudioApi().stopSyncedRecording();
+    backgroundRuntime.setExportActive(false);
+    setRecording(false);
+    setVideoProgress(null);
+    setBatchProgress(null);
+    showToast('Đã dừng hàng đợi kết xuất hàng loạt!');
+  }, [showToast]);
+
+  const handlePauseResumeBatch = useCallback(() => {
+    if (!batchRunningRef.current) return;
+    batchPausedRef.current = !batchPausedRef.current;
+    const paused = batchPausedRef.current;
+    setBatchProgress((prev) => (prev ? { ...prev, paused } : prev));
+    showToast(paused ? 'Sẽ tạm dừng sau khi clip hiện tại hoàn tất...' : 'Đã tiếp tục hàng đợi kết xuất!');
+  }, [showToast]);
+
   const handleToggleRecord = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
     const api = engine.getUpgradeStudioApi();
+    backgroundRuntime.unlockKeepAliveFromGesture();
 
-    if (recording) {
-      api.stopSyncedRecording();
-      setRecording(false);
-      setVideoProgress(null);
+    if (recording || batchRunningRef.current) {
+      if (batchRunningRef.current) {
+        handleStopBatch();
+      } else {
+        api.stopSyncedRecording();
+        backgroundRuntime.setExportActive(false);
+        setRecording(false);
+        setVideoProgress(null);
+      }
       return;
     }
 
-    const started = api.startSyncedRecording({
-      onProgress: (status) => {
-        setVideoProgress(status);
-      },
-      onFinished: (blob, filename, status) => {
-        setRecording(false);
-        setVideoProgress(null);
-        if (blob.size > 0) {
-          if (exportedUrlTimerRef.current !== null) {
-            window.clearTimeout(exportedUrlTimerRef.current);
-            exportedUrlTimerRef.current = null;
-          }
-          setExportedVideo((prev) => {
-            if (prev?.url) URL.revokeObjectURL(prev.url);
-            return null;
-          });
-          const url = URL.createObjectURL(blob);
-          const modeNote = `${status.framesEncoded} frames · ${status.targetFps} FPS`;
-          setExportedVideo({
-            url,
-            filename,
-            sizeMb: status.estimatedSizeMb,
-            detail: modeNote,
-          });
-          try {
-            const a = document.createElement('a');
-            a.style.display = 'none';
-            a.href = url;
-            a.download = filename;
-            a.rel = 'noopener';
-            document.body.appendChild(a);
-            a.click();
-            window.setTimeout(() => {
-              if (a.parentNode) a.parentNode.removeChild(a);
-            }, 1500);
-          } catch {
-            // Manual download banner remains visible below
-          }
-          exportedUrlTimerRef.current = window.setTimeout(() => {
-            URL.revokeObjectURL(url);
-            setExportedVideo((prev) => (prev?.url === url ? null : prev));
-            exportedUrlTimerRef.current = null;
-          }, 180_000);
-          setCareer((prev) => {
-            const next = { ...prev, videosExported: prev.videosExported + 1 };
-            saveCareerStats(next);
-            return next;
-          });
-          showToast(
-            `Đã xuất ${filename} (${status.estimatedSizeMb} MB · ${modeNote})! Nếu chưa tự tải, bấm nút "Tải xuống ngay"!`,
-          );
-        }
-      },
-      onError: (msg) => {
-        setRecording(false);
-        setVideoProgress(null);
-        showToast(msg);
-      },
-    });
+    const cfg = api.getVideoConfig();
+    const totalBatch = Math.min(10000, Math.max(1, Math.round(cfg.batchCount || 1)));
+    const isBatch = totalBatch > 1;
 
-    if (started) {
-      setRecording(true);
-      const st = api.getVideoStatus();
-      setVideoProgress(st);
-      showToast(
-        `Đang kết xuất Offline (${st.resolutionLabel} · ${st.targetFps}fps · WebCodecs) — Vui lòng chờ hoàn tất!`,
-      );
+    if (!isBatch) {
+      const started = api.startSyncedRecording({
+        batchClipIndex: 1,
+        batchTotal: 1,
+        onProgress: (status) => setVideoProgress(status),
+        onFinished: (blob, filename, status) => {
+          setRecording(false);
+          setVideoProgress(null);
+          if (blob.size > 0) {
+            void (async () => {
+              if (exportedUrlTimerRef.current !== null) {
+                window.clearTimeout(exportedUrlTimerRef.current);
+                exportedUrlTimerRef.current = null;
+              }
+              setExportedVideo((prev) => {
+                if (prev?.url) URL.revokeObjectURL(prev.url);
+                return null;
+              });
+              const { savedDirect, url } = await saveBlobDirectOrDownload(blob, filename, false);
+              const modeNote = `${status.framesEncoded} frames · ${status.targetFps} FPS`;
+              if (url) {
+                setExportedVideo({
+                  url,
+                  filename,
+                  sizeMb: status.estimatedSizeMb,
+                  detail: modeNote,
+                });
+                exportedUrlTimerRef.current = window.setTimeout(() => {
+                  URL.revokeObjectURL(url);
+                  setExportedVideo((prev) => (prev?.url === url ? null : prev));
+                  exportedUrlTimerRef.current = null;
+                }, 180_000);
+              }
+              setCareer((prev) => {
+                const next = { ...prev, videosExported: prev.videosExported + 1 };
+                saveCareerStats(next);
+                return next;
+              });
+              showToast(
+                savedDirect
+                  ? `Đã ghi thẳng ${filename} (${status.estimatedSizeMb} MB) vào thư mục máy tính!`
+                  : `Đã xuất ${filename} (${status.estimatedSizeMb} MB · ${modeNote})! Nếu chưa tự tải, bấm nút "Tải xuống ngay"!`,
+              );
+            })();
+          }
+        },
+        onError: (msg) => {
+          setRecording(false);
+          setVideoProgress(null);
+          showToast(msg);
+        },
+      });
+      if (started) {
+        setRecording(true);
+        const st = api.getVideoStatus();
+        setVideoProgress(st);
+        showToast(
+          `Đang kết xuất Offline (${st.resolutionLabel} · ${st.targetFps}fps · WebCodecs) — Vẫn chạy nền khi chuyển tab!`,
+        );
+      }
+      return;
     }
-  }, [recording, showToast]);
+
+    // Continuous batch auto-export queue (10 .. 10,000 clips) with unthrottled Worker clock
+    batchStopRef.current = false;
+    batchPausedRef.current = false;
+    batchRunningRef.current = true;
+    backgroundRuntime.setExportActive(true);
+    batchStatsRef.current = { total: totalBatch, currentIndex: 0, completed: 0, failed: 0 };
+
+    const scheduleNextClip = () => {
+      batchTimerRef.current = null;
+      if (batchStopRef.current || !batchRunningRef.current) {
+        batchRunningRef.current = false;
+        backgroundRuntime.setExportActive(false);
+        setRecording(false);
+        setVideoProgress(null);
+        setBatchProgress(null);
+        return;
+      }
+      if (batchPausedRef.current) {
+        batchTimerRef.current = backgroundRuntime.scheduleTimeout(scheduleNextClip, 450);
+        return;
+      }
+      const stats = batchStatsRef.current;
+      if (stats.currentIndex >= stats.total) {
+        batchRunningRef.current = false;
+        backgroundRuntime.setExportActive(false);
+        setRecording(false);
+        setVideoProgress(null);
+        setBatchProgress(null);
+        showToast(
+          `Hoàn tất hàng đợi! Đã xuất ${stats.completed.toLocaleString('vi-VN')}/${stats.total.toLocaleString('vi-VN')} clip (Lỗi: ${stats.failed}).`,
+        );
+        return;
+      }
+
+      const nextIdx = stats.currentIndex + 1;
+      stats.currentIndex = nextIdx;
+      const curEngine = engineRef.current;
+      if (!curEngine) {
+        batchRunningRef.current = false;
+        backgroundRuntime.setExportActive(false);
+        setRecording(false);
+        setBatchProgress(null);
+        return;
+      }
+      const curApi = curEngine.getUpgradeStudioApi();
+      const autoDl = curApi.getVideoConfig().autoDownloadBatch;
+      setBatchProgress({
+        active: true,
+        paused: false,
+        currentIndex: nextIdx,
+        total: stats.total,
+        completed: stats.completed,
+        failed: stats.failed,
+      });
+
+      const started = curApi.startSyncedRecording({
+        batchClipIndex: nextIdx,
+        batchTotal: stats.total,
+        onProgress: (status) => setVideoProgress(status),
+        onFinished: (blob, filename) => {
+          setRecording(false);
+          setVideoProgress(null);
+          void (async () => {
+            if (blob.size > 0) {
+              stats.completed++;
+              if (autoDl) {
+                await saveBlobDirectOrDownload(blob, filename, true);
+              }
+              setCareer((prev) => {
+                const next = { ...prev, videosExported: prev.videosExported + 1 };
+                saveCareerStats(next);
+                return next;
+              });
+            } else {
+              stats.failed++;
+            }
+            setBatchProgress({
+              active: !batchStopRef.current && stats.currentIndex < stats.total,
+              paused: batchPausedRef.current,
+              currentIndex: stats.currentIndex,
+              total: stats.total,
+              completed: stats.completed,
+              failed: stats.failed,
+              lastFilename: filename,
+            });
+            if (!batchStopRef.current) {
+              // Unthrottled Worker cooldown between clips so 1K–10K runs reliably in background
+              batchTimerRef.current = backgroundRuntime.scheduleTimeout(scheduleNextClip, 650);
+            } else {
+              backgroundRuntime.setExportActive(false);
+            }
+          })();
+        },
+        onError: (msg) => {
+          setRecording(false);
+          setVideoProgress(null);
+          if (batchStopRef.current) return;
+          stats.failed++;
+          showToast(`Clip #${nextIdx} lỗi: ${msg} — tiếp tục clip kế...`);
+          setBatchProgress({
+            active: true,
+            paused: batchPausedRef.current,
+            currentIndex: stats.currentIndex,
+            total: stats.total,
+            completed: stats.completed,
+            failed: stats.failed,
+          });
+          batchTimerRef.current = backgroundRuntime.scheduleTimeout(scheduleNextClip, 900);
+        },
+      });
+      if (started) {
+        setRecording(true);
+        setVideoProgress(curApi.getVideoStatus());
+      } else {
+        stats.failed++;
+        batchTimerRef.current = backgroundRuntime.scheduleTimeout(scheduleNextClip, 800);
+      }
+    };
+
+    showToast(
+      `Bắt đầu hàng đợi chạy nền ${totalBatch.toLocaleString('vi-VN')} clip${backgroundRuntime.hasOutputDirectory() ? ' (ghi thẳng thư mục máy tính)' : ''}!`,
+    );
+    scheduleNextClip();
+  }, [recording, handleStopBatch, saveBlobDirectOrDownload, showToast]);
 
   const handleSetCameraMode = useCallback(
     (mode: CameraMode) => {
@@ -3194,6 +3395,9 @@ function GameAppInner() {
         onToggleSyncedRecord={handleToggleRecord}
         onQualityChange={(q) => setQuality(q)}
         onToast={showToast}
+        batchProgress={batchProgress}
+        onPauseResumeBatch={handlePauseResumeBatch}
+        onStopBatch={handleStopBatch}
       />
 
       <MinecraftReflexOverlay

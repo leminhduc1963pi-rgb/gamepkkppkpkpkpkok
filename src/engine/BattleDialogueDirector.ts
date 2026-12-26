@@ -181,6 +181,54 @@ export interface DialogueScenarioTestResult {
 }
 
 const SETTINGS_KEY = 'omega_battle_dialogue_settings_v1';
+const SEEN_IDS_KEY = 'omega_battle_dialogue_seen_ids_v2';
+const SEEN_NORMS_KEY = 'omega_battle_dialogue_seen_norms_v2';
+const SEEN_CHAINS_KEY = 'omega_battle_dialogue_seen_chains_v2';
+const MAX_PERSISTED_SEEN_IDS = 2500;
+const MAX_PERSISTED_SEEN_NORMS = 600;
+const MAX_PERSISTED_SEEN_CHAINS = 120;
+
+export const ALL_DIALOGUE_CATEGORIES = [
+  'taunt_insult',
+  'boss_fight',
+  'chase_flee',
+  'mass_brawl',
+  'ally_call',
+  'hurt_pain',
+  'kill_steal',
+  'fly_jump_dash',
+  'revenge_provoke',
+  'skills_ultimate',
+  'comedy_roast',
+  'death_revive',
+  'free_banter',
+  'siege_war',
+  'special_situation',
+  'victory_celebrate',
+] as const;
+
+function cryptoRandom(): number {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] / 0x100000000;
+    }
+  } catch {
+    // Fall through to Math.random
+  }
+  return Math.random();
+}
+
+function shuffleArray<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(cryptoRandom() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
 
 const EVENT_TO_CATEGORY: Record<DialogueTriggerEvent, string[]> = {
   PLAYER_SEE_ENEMY: ['taunt_insult', 'revenge_provoke', 'free_banter'],
@@ -317,10 +365,17 @@ export class BattleDialogueDirector {
   private geminiLiteReady: boolean | null = null;
   private geminiFlashReady: boolean | null = null;
 
-  // Cooldown & repetition control
+  // Cooldown & cross-session repetition control
   private readonly charCooldowns = new Map<string, number>();
   private readonly eventCooldowns = new Map<string, number>();
   private readonly recentHistory: Array<{ id: string; norm: string }> = [];
+  private seenIdsRing: string[] = [];
+  private seenIdSet = new Set<string>();
+  private seenNormsRing: string[] = [];
+  private seenNormSet = new Set<string>();
+  private seenChainsRing: string[] = [];
+  private seenChainSet = new Set<string>();
+  private lastPersistMs = 0;
   private lastGlobalTriggerMs = 0;
   private lastConversationMs = 0;
 
@@ -357,6 +412,197 @@ export class BattleDialogueDirector {
 
   constructor() {
     this.loadSettings();
+    this.loadSeenHistory();
+  }
+
+  private loadSeenHistory() {
+    try {
+      const idsRaw = localStorage.getItem(SEEN_IDS_KEY);
+      if (idsRaw) {
+        const parsed = JSON.parse(idsRaw);
+        if (Array.isArray(parsed)) {
+          this.seenIdsRing = parsed.slice(-MAX_PERSISTED_SEEN_IDS).map(String);
+          this.seenIdSet = new Set(this.seenIdsRing);
+        }
+      }
+      const normsRaw = localStorage.getItem(SEEN_NORMS_KEY);
+      if (normsRaw) {
+        const parsed = JSON.parse(normsRaw);
+        if (Array.isArray(parsed)) {
+          this.seenNormsRing = parsed.slice(-MAX_PERSISTED_SEEN_NORMS).map(String);
+          this.seenNormSet = new Set(this.seenNormsRing);
+        }
+      }
+      const chainsRaw = localStorage.getItem(SEEN_CHAINS_KEY);
+      if (chainsRaw) {
+        const parsed = JSON.parse(chainsRaw);
+        if (Array.isArray(parsed)) {
+          this.seenChainsRing = parsed.slice(-MAX_PERSISTED_SEEN_CHAINS).map(String);
+          this.seenChainSet = new Set(this.seenChainsRing);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private persistSeenHistory(force = false) {
+    const now = Date.now();
+    if (!force && now - this.lastPersistMs < 400) return;
+    this.lastPersistMs = now;
+    try {
+      localStorage.setItem(SEEN_IDS_KEY, JSON.stringify(this.seenIdsRing.slice(-MAX_PERSISTED_SEEN_IDS)));
+      localStorage.setItem(SEEN_NORMS_KEY, JSON.stringify(this.seenNormsRing.slice(-MAX_PERSISTED_SEEN_NORMS)));
+      localStorage.setItem(SEEN_CHAINS_KEY, JSON.stringify(this.seenChainsRing.slice(-MAX_PERSISTED_SEEN_CHAINS)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private recordSeenId(id: string, norm: string) {
+    if (id && !this.seenIdSet.has(id)) {
+      this.seenIdSet.add(id);
+      this.seenIdsRing.push(id);
+      if (this.seenIdsRing.length > MAX_PERSISTED_SEEN_IDS) {
+        const dropped = this.seenIdsRing.shift();
+        if (dropped) this.seenIdSet.delete(dropped);
+      }
+    }
+    if (norm && !this.seenNormSet.has(norm)) {
+      this.seenNormSet.add(norm);
+      this.seenNormsRing.push(norm);
+      if (this.seenNormsRing.length > MAX_PERSISTED_SEEN_NORMS) {
+        const dropped = this.seenNormsRing.shift();
+        if (dropped) this.seenNormSet.delete(dropped);
+      }
+    }
+    this.persistSeenHistory(false);
+  }
+
+  private recordSeenChain(chainId: string) {
+    if (!chainId || this.seenChainSet.has(chainId)) return;
+    this.seenChainSet.add(chainId);
+    this.seenChainsRing.push(chainId);
+    if (this.seenChainsRing.length > MAX_PERSISTED_SEEN_CHAINS) {
+      const dropped = this.seenChainsRing.shift();
+      if (dropped) this.seenChainSet.delete(dropped);
+    }
+    this.persistSeenHistory(false);
+  }
+
+  public getSeenHistoryCount(): number {
+    return this.seenIdSet.size;
+  }
+
+  public getDeckStats(): {
+    loadedLines: number;
+    totalLibraryLines: number;
+    seenCount: number;
+    categoriesLoaded: number;
+    totalCategories: number;
+    languageMode: DialogueLanguageMode;
+  } {
+    let loadedLines = 0;
+    const targetPrefix = this.languageMode === 'en' ? 'en:' : this.languageMode === 'vi' ? 'vi:' : '';
+    let categoriesLoaded = 0;
+    for (const [k, rows] of this.categoryCache.entries()) {
+      if (!targetPrefix || k.startsWith(targetPrefix)) {
+        loadedLines += rows.length;
+        categoriesLoaded++;
+      }
+    }
+    const totalLibraryLines = this.languageMode === 'both' ? 43000 : 21500;
+    const totalCategories = this.languageMode === 'both' ? ALL_DIALOGUE_CATEGORIES.length * 2 : ALL_DIALOGUE_CATEGORIES.length;
+    return {
+      loadedLines,
+      totalLibraryLines,
+      seenCount: this.seenIdSet.size,
+      categoriesLoaded,
+      totalCategories,
+      languageMode: this.languageMode,
+    };
+  }
+
+  public reshuffleSessionPool(clearPersistedHistory = false) {
+    this.charCooldowns.clear();
+    this.eventCooldowns.clear();
+    this.recentHistory.length = 0;
+    if (clearPersistedHistory) {
+      this.seenIdsRing = [];
+      this.seenIdSet.clear();
+      this.seenNormsRing = [];
+      this.seenNormSet.clear();
+      this.seenChainsRing = [];
+      this.seenChainSet.clear();
+      this.persistSeenHistory(true);
+    }
+    shuffleArray(this.conversations);
+    shuffleArray(this.conversationsEn);
+    for (const arr of this.eventIndex.values()) shuffleArray(arr);
+    for (const arr of this.eventIndexEn.values()) shuffleArray(arr);
+    for (const rows of this.categoryCache.values()) shuffleArray(rows);
+    if (this.languageMode === 'vi' || this.languageMode === 'both') this.prewarmEdition('vi');
+    if (this.languageMode === 'en' || this.languageMode === 'both') this.prewarmEdition('en');
+  }
+
+  public pickRandomExportLines(
+    mode: DialogueLanguageMode = this.languageMode,
+    count = 6,
+    eventHint?: DialogueTriggerEvent,
+  ): DialogueLineItem[] {
+    const out: DialogueLineItem[] = [];
+    const localIds = new Set<string>();
+    const editions: Array<'vi' | 'en'> =
+      mode === 'en' ? ['en'] : mode === 'vi' ? ['vi'] : ['vi', 'en'];
+
+    const gatherPool = (ed: 'vi' | 'en'): DialogueLineItem[] => {
+      const idx = ed === 'en' ? this.eventIndexEn : this.eventIndex;
+      if (eventHint) {
+        const hinted = idx.get(eventHint);
+        if (hinted && hinted.length >= count) return hinted;
+      }
+      const all: DialogueLineItem[] = [];
+      for (const [k, rows] of this.categoryCache.entries()) {
+        if (k.startsWith(`${ed}:`)) {
+          for (let i = 0; i < rows.length; i++) all.push(rows[i]);
+        }
+      }
+      return all;
+    };
+
+    const viPool = editions.includes('vi') ? gatherPool('vi') : [];
+    const enPool = editions.includes('en') ? gatherPool('en') : [];
+
+    for (let slot = 0; slot < count; slot++) {
+      const wantEn =
+        mode === 'en' ? true : mode === 'vi' ? false : slot % 2 === 1 && enPool.length > 0;
+      const pool = wantEn ? (enPool.length > 0 ? enPool : viPool) : viPool.length > 0 ? viPool : enPool;
+      if (pool.length === 0) break;
+
+      let picked: DialogueLineItem | null = null;
+      const start = Math.floor(cryptoRandom() * pool.length);
+      const stride = 17 + Math.floor(cryptoRandom() * 31);
+      const attempts = Math.min(80, pool.length);
+      for (let a = 0; a < attempts; a++) {
+        const cand = pool[(start + a * stride) % pool.length];
+        if (!cand || localIds.has(cand.id)) continue;
+        const norm = normalizeForDedup(cand.text);
+        if ((this.seenIdSet.has(cand.id) || this.seenNormSet.has(norm)) && a < attempts - 8) continue;
+        picked = cand;
+        break;
+      }
+      if (!picked) {
+        picked = pool[Math.floor(cryptoRandom() * pool.length)];
+      }
+      if (picked && !localIds.has(picked.id)) {
+        localIds.add(picked.id);
+        this.recordSeenId(picked.id, normalizeForDedup(picked.text));
+        out.push(picked);
+      }
+    }
+
+    if (out.length > 0) this.persistSeenHistory(true);
+    return out;
   }
 
   private loadSettings() {
@@ -415,16 +661,16 @@ export class BattleDialogueDirector {
   }
 
   private prewarmEdition(edition: 'vi' | 'en') {
-    void Promise.all([
-      this.ensureCategoryLoaded('taunt_insult', edition),
-      this.ensureCategoryLoaded('boss_fight', edition),
-      this.ensureCategoryLoaded('chase_flee', edition),
-      this.ensureCategoryLoaded('mass_brawl', edition),
-      this.ensureCategoryLoaded('ally_call', edition),
-      this.ensureCategoryLoaded('hurt_pain', edition),
-      this.ensureCategoryLoaded('kill_steal', edition),
-      this.ensureCategoryLoaded('fly_jump_dash', edition),
-    ]);
+    const order = shuffleArray([...ALL_DIALOGUE_CATEGORIES]);
+    const wave1 = order.slice(0, 8);
+    const wave2 = order.slice(8);
+    void Promise.all(wave1.map((cat) => this.ensureCategoryLoaded(cat, edition))).then(() => {
+      if (wave2.length > 0) {
+        setTimeout(() => {
+          void Promise.all(wave2.map((cat) => this.ensureCategoryLoaded(cat, edition)));
+        }, 1200);
+      }
+    });
   }
 
   private async bootstrapData() {
@@ -444,11 +690,11 @@ export class BattleDialogueDirector {
       }
       if (cRes.ok) {
         const chains = (await cRes.json()) as ConversationChain[];
-        if (Array.isArray(chains)) this.conversations = chains;
+        if (Array.isArray(chains)) this.conversations = shuffleArray(chains);
       }
       if (cEnRes.ok) {
         const chainsEn = (await cEnRes.json()) as ConversationChain[];
-        if (Array.isArray(chainsEn)) this.conversationsEn = chainsEn;
+        if (Array.isArray(chainsEn)) this.conversationsEn = shuffleArray(chainsEn);
       }
       // Pre-warm the active language edition(s) without blocking startup
       if (this.languageMode === 'vi' || this.languageMode === 'both') {
@@ -481,16 +727,23 @@ export class BattleDialogueDirector {
       if (!res.ok) return [];
       const rows = (await res.json()) as DialogueLineItem[];
       if (Array.isArray(rows)) {
-        this.categoryCache.set(cacheKey, rows);
-        for (const r of rows) {
+        const shuffled = shuffleArray([...rows]);
+        this.categoryCache.set(cacheKey, shuffled);
+        const touchedEvents = new Set<string>();
+        for (const r of shuffled) {
           let arr = targetIndex.get(r.triggerEvent);
           if (!arr) {
             arr = [];
             targetIndex.set(r.triggerEvent, arr);
           }
           arr.push(r);
+          touchedEvents.add(r.triggerEvent);
         }
-        return rows;
+        for (const ev of touchedEvents) {
+          const arr = targetIndex.get(ev);
+          if (arr) shuffleArray(arr);
+        }
+        return shuffled;
       }
     } catch {
       // Ignore network hiccup
@@ -808,19 +1061,23 @@ export class BattleDialogueDirector {
       finalPool = activePool.length > 0 ? activePool : pool;
     }
 
-    // Smart selection + fuzzy repetition prevention across up to 48 attempts
-    const startIdx = Math.floor(Math.random() * finalPool.length);
+    // Smart selection + cross-session fuzzy repetition prevention across up to 72 attempts
+    const startIdx = Math.floor(cryptoRandom() * finalPool.length);
+    const stride = 17 + Math.floor(cryptoRandom() * 29);
     let chosen: DialogueLineItem | null = null;
-    const maxAttempts = Math.min(48, finalPool.length * 2);
+    const maxAttempts = Math.min(72, finalPool.length * 2);
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const cand = finalPool[(startIdx + attempt * 17) % finalPool.length];
-      if (params.gender && cand.gender !== params.gender && attempt < 18) continue;
+      const cand = finalPool[(startIdx + attempt * stride) % finalPool.length];
+      if (params.gender && cand.gender !== params.gender && attempt < 24) continue;
 
       const norm = normalizeForDedup(cand.text);
-      const repeated = this.recentHistory.some(
-        (h) => h.id === cand.id || h.norm === norm || bigramSimilarity(h.norm, norm) > 0.72,
-      );
-      if (repeated && attempt < maxAttempts - 4) {
+      const seenBefore = this.seenIdSet.has(cand.id) || this.seenNormSet.has(norm);
+      const repeated =
+        seenBefore ||
+        this.recentHistory.some(
+          (h) => h.id === cand.id || h.norm === norm || bigramSimilarity(h.norm, norm) > 0.72,
+        );
+      if (repeated && attempt < maxAttempts - 6) {
         this.linesBlockedDedup++;
         continue;
       }
@@ -835,8 +1092,10 @@ export class BattleDialogueDirector {
     this.linesTriggered++;
     this.profanityCountByLevel[chosen.profanityLevel] = (this.profanityCountByLevel[chosen.profanityLevel] || 0) + 1;
 
-    this.recentHistory.push({ id: chosen.id, norm: normalizeForDedup(chosen.text) });
-    if (this.recentHistory.length > 90) this.recentHistory.shift();
+    const chosenNorm = normalizeForDedup(chosen.text);
+    this.recentHistory.push({ id: chosen.id, norm: chosenNorm });
+    if (this.recentHistory.length > 140) this.recentHistory.shift();
+    this.recordSeenId(chosen.id, chosenNorm);
 
     // Display compact subtitle clearly distinct from commentator
     const personalityLabel = voice?.labelVi || chosen.personality;
@@ -904,8 +1163,11 @@ export class BattleDialogueDirector {
 
     const matches = sourceChains.filter((c) => c.triggerEvent === event);
     const pool = matches.length > 0 ? matches : sourceChains;
-    const chain = pool[Math.floor(Math.random() * pool.length)];
+    const freshChains = pool.filter((c) => !this.seenChainSet.has(c.id));
+    const finalChainPool = freshChains.length > 0 ? freshChains : pool;
+    const chain = finalChainPool[Math.floor(cryptoRandom() * finalChainPool.length)];
     if (!chain || chain.turns.length === 0) return;
+    this.recordSeenChain(chain.id);
 
     const chainLang: DialogueLanguage = useEnChain ? 'en' : 'vi';
     const namesMale = useEnChain

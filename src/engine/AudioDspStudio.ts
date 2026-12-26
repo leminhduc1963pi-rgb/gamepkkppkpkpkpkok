@@ -39,6 +39,7 @@ export interface DspTelemetrySnapshot {
   agcGainDb: number;
   speechCarveDb: number;
   mudNotchDb: number;
+  antiClipEvents: number;
 }
 
 // Bumped to v3 so audio starts in 100% transparent Reference Pure mode matching the reference repo.
@@ -326,7 +327,8 @@ export class AudioDspStudio {
     rightPeakDb: -60,
     agcGainDb: 0,
     speechCarveDb: 0,
-    mudNotchDb: -2.6,
+    mudNotchDb: 0,
+    antiClipEvents: 0,
   };
   private lastWorkletMsgMs = 0;
   private disposed = false;
@@ -801,6 +803,9 @@ export class AudioDspStudio {
     this.telemetry.agcGainDb = Math.round(this.currentAgcDb * 10) / 10;
     this.telemetry.speechCarveDb = Math.round(this.currentSpeechCarveDb * 10) / 10;
     this.telemetry.mudNotchDb = Math.round(this.currentMudNotchDb * 10) / 10;
+    if (this.telemetry.truePeakDb >= -1.9) {
+      this.telemetry.antiClipEvents += 1;
+    }
     this.telemetry.workletActive = this.workletActive;
     this.telemetry.engineMode = this.workletActive && this.settings.workletEnabled ? 'worklet' : 'native_dsp';
   }

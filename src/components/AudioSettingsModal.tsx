@@ -377,15 +377,20 @@ export function AudioSettingsModal({
                   <Activity className="w-3.5 h-3.5 text-sky-300" />
                   <span>Phổ Tần Số & Sóng Âm Mastering (Thời Gian Thực)</span>
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                    dspTelemetry?.engineMode === 'worklet'
-                      ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-300'
-                      : 'bg-sky-950/60 border-sky-400/50 text-sky-300'
-                  }`}
-                >
-                  {dspTelemetry?.engineMode === 'worklet' ? 'AudioWorklet Thread' : 'Native WebAudio DSP'}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-emerald-950/60 border-emerald-400/50 text-emerald-300">
+                    Chống Rè 4× True-Peak{dspTelemetry && dspTelemetry.antiClipEvents > 0 ? ` (${dspTelemetry.antiClipEvents})` : ''}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      dspTelemetry?.engineMode === 'worklet'
+                        ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-300'
+                        : 'bg-sky-950/60 border-sky-400/50 text-sky-300'
+                    }`}
+                  >
+                    {dspTelemetry?.engineMode === 'worklet' ? 'AudioWorklet Thread' : 'Native WebAudio DSP'}
+                  </span>
+                </div>
               </div>
 
               <canvas

@@ -22,10 +22,12 @@ import { AIController } from './AIController';
 import { ProceduralAudio } from './audio';
 import { resolveWeaponFamily } from './AudioDirector';
 import { AudioDebugSnapshot, AudioSettings } from './AudioTypes';
+import { backgroundRuntime } from './BackgroundRuntimeEngine';
 import { BanterSystem, BanterTrigger } from './BanterSystem';
 import {
   BattleDialogueDirector,
   DialogueGender,
+  DialogueLanguageMode,
   DialogueSubtitleItem,
   DialogueTriggerEvent,
 } from './BattleDialogueDirector';
@@ -118,6 +120,7 @@ import {
   OfflineAudioCue,
   OfflineHudFloatingCallout,
   OfflineHudFrameData,
+  OfflineSubtitleOverlay,
   OfflineTelemetryFrame,
   VideoExportConfig,
   VideoExportEngine,
@@ -216,6 +219,8 @@ export class GameEngine {
   private readonly videoExport = new VideoExportEngine();
   private benchmark!: BenchmarkEngine;
   private activeCommentatorLine: CommentatorLine | null = null;
+  private activeDialogueSubtitle: DialogueSubtitleItem | null = null;
+  private exportSubtitleDeck: OfflineSubtitleOverlay[] = [];
   private lastArmyClashNoticeAt = 0;
   private commentatorIntroSent = false;
   private announcedBossIds = new Set<string>();
@@ -250,6 +255,7 @@ export class GameEngine {
 
   private readonly clock = new THREE.Clock();
   private frameId = 0;
+  private cancelBgTick: (() => void) | null = null;
   private disposed = false;
 
   // Player Progression & Mode
@@ -619,6 +625,7 @@ export class GameEngine {
     this.dialogueDirector.attach(
       this.audio.director,
       (sub) => {
+        this.activeDialogueSubtitle = sub;
         this.onBattleDialogueSub?.(sub);
       },
       () => this.commentator.isSpeaking(),
@@ -4452,7 +4459,10 @@ export class GameEngine {
     const tick = () => {
       if (this.disposed) return;
       if (this.offlineExportPaused) {
-        if (this.pipeline.isSoftwareGl) {
+        if (backgroundRuntime.shouldRunBackgroundClock()) {
+          this.cancelBgTick?.();
+          this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 60);
+        } else if (this.pipeline.isSoftwareGl) {
           this.frameId = window.setTimeout(tick, 60);
         } else {
           this.frameId = requestAnimationFrame(tick);
@@ -4543,14 +4553,22 @@ export class GameEngine {
         this.cpuFrameAccumMs = 0;
       }
 
-      if (this.pipeline.isSoftwareGl) {
+      if (backgroundRuntime.shouldRunBackgroundClock()) {
+        // Keep simulation running continuously via unthrottled Web Worker clock when tab is hidden / behind another app
+        backgroundRuntime.notifyBackgroundTick();
+        this.cancelBgTick?.();
+        this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 45);
+      } else if (this.pipeline.isSoftwareGl) {
         this.afterDraw(tick);
       } else {
         this.frameId = requestAnimationFrame(tick);
       }
     };
 
-    if (this.pipeline.isSoftwareGl) {
+    if (backgroundRuntime.shouldRunBackgroundClock()) {
+      this.cancelBgTick?.();
+      this.cancelBgTick = backgroundRuntime.scheduleTimeout(tick, 45);
+    } else if (this.pipeline.isSoftwareGl) {
       this.afterDraw(tick);
     } else {
       this.frameId = requestAnimationFrame(tick);
@@ -4563,7 +4581,11 @@ export class GameEngine {
     gl.flush();
     const scheduleNext = () => {
       if (this.disposed) return;
-      if (typeof requestAnimationFrame === 'function') {
+      if (backgroundRuntime.shouldRunBackgroundClock()) {
+        backgroundRuntime.notifyBackgroundTick();
+        this.cancelBgTick?.();
+        this.cancelBgTick = backgroundRuntime.scheduleTimeout(cb, 45);
+      } else if (typeof requestAnimationFrame === 'function') {
         this.frameId = requestAnimationFrame(cb);
       } else {
         this.frameId = window.setTimeout(cb, 0);
@@ -4576,7 +4598,12 @@ export class GameEngine {
       }
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (sync && state === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 2);
+        if (backgroundRuntime.shouldRunBackgroundClock()) {
+          this.cancelBgTick?.();
+          this.cancelBgTick = backgroundRuntime.scheduleTimeout(poll, 4);
+        } else {
+          this.frameId = window.setTimeout(poll, 2);
+        }
       } else {
         if (sync) gl.deleteSync(sync);
         scheduleNext();
@@ -6265,6 +6292,107 @@ export class GameEngine {
     }
   }
 
+  private buildFreshExportSubtitleDeck(
+    subMode: 'off' | 'vi' | 'en' | 'both',
+    langMode: DialogueLanguageMode,
+    durationSec: number,
+  ): void {
+    this.exportSubtitleDeck = [];
+    if (subMode === 'off') return;
+    const deckCount = Math.max(4, Math.min(24, Math.ceil(durationSec / 4.2)));
+    const heroName = this.playerFighter?.charDef.name || 'Chiến Thần';
+    if (subMode === 'both') {
+      const viLines = this.dialogueDirector.pickRandomExportLines('vi', deckCount);
+      const enLines = this.dialogueDirector.pickRandomExportLines('en', deckCount);
+      for (let i = 0; i < deckCount; i++) {
+        const vi = viLines[i % Math.max(1, viLines.length)];
+        const en = enLines[i % Math.max(1, enLines.length)];
+        const primaryText =
+          langMode === 'en'
+            ? en?.subtitle || `${heroName} unleashes a crushing strike!`
+            : vi?.subtitle || `${heroName} bùng nổ tuyệt kỹ càn quét chiến trường!`;
+        const secondaryText =
+          langMode === 'en'
+            ? vi?.subtitle || `${heroName} bùng nổ tuyệt kỹ càn quét chiến trường!`
+            : en?.subtitle || `${heroName} unleashes a crushing strike!`;
+        this.exportSubtitleDeck.push({
+          speaker: i % 3 === 0 ? (langMode === 'en' ? 'Caster' : 'BLV') : heroName,
+          role: i % 3 === 0 ? 'commentator' : i % 2 === 0 ? 'ally' : 'enemy',
+          text: primaryText,
+          secondaryText,
+          langTag: 'VI·EN',
+        });
+      }
+      return;
+    }
+
+    const pickMode: DialogueLanguageMode = subMode === 'en' ? 'en' : 'vi';
+    const picked = this.dialogueDirector.pickRandomExportLines(pickMode, deckCount);
+    for (let i = 0; i < picked.length; i++) {
+      const item = picked[i];
+      this.exportSubtitleDeck.push({
+        speaker:
+          i % 3 === 0
+            ? subMode === 'en'
+              ? 'Caster'
+              : 'BLV'
+            : item.gender === 'female'
+              ? subMode === 'en'
+                ? 'Valkyrie'
+                : 'Nữ Tướng'
+              : heroName,
+        role: i % 3 === 0 ? 'commentator' : i % 2 === 0 ? 'ally' : 'enemy',
+        text: item.subtitle,
+        langTag: subMode === 'en' ? 'EN' : 'VI',
+      });
+    }
+    if (this.exportSubtitleDeck.length === 0) {
+      this.exportSubtitleDeck.push({
+        speaker: subMode === 'en' ? 'Caster' : 'BLV',
+        role: 'commentator',
+        text:
+          subMode === 'en'
+            ? `${heroName} storms straight into the chaotic arena!`
+            : `${heroName} lao thẳng vào chảo lửa hỗn chiến!`,
+        langTag: subMode === 'en' ? 'EN' : 'VI',
+      });
+    }
+  }
+
+  private resolveOfflineSubtitleForFrame(clipTimeSec: number): OfflineSubtitleOverlay | null {
+    const subMode = this.videoExport.getConfig().subtitleMode;
+    if (subMode === 'off') return null;
+
+    if (this.activeDialogueSubtitle && this.activeDialogueSubtitle.text) {
+      const wantedLang = subMode === 'en' ? 'en' : subMode === 'vi' ? 'vi' : null;
+      if (!wantedLang || this.activeDialogueSubtitle.language === wantedLang) {
+        const mappedRole: OfflineSubtitleOverlay['role'] =
+          this.activeDialogueSubtitle.role === 'player' ? 'ally' : this.activeDialogueSubtitle.role;
+        return {
+          speaker: this.activeDialogueSubtitle.speaker,
+          role: mappedRole,
+          text: this.activeDialogueSubtitle.text,
+          langTag: this.activeDialogueSubtitle.language === 'en' ? 'EN' : 'VI',
+        };
+      }
+    }
+
+    if (subMode !== 'en' && this.activeCommentatorLine?.text) {
+      return {
+        speaker: this.activeCommentatorLine.speaker,
+        role: 'commentator',
+        text: this.activeCommentatorLine.text,
+        langTag: 'VI',
+      };
+    }
+
+    if (this.exportSubtitleDeck.length > 0) {
+      const slot = Math.floor(clipTimeSec / 4.2) % this.exportSubtitleDeck.length;
+      return this.exportSubtitleDeck[slot] || null;
+    }
+    return null;
+  }
+
   private buildOfflineHudFrameData(clipTimeSec: number, targetFps: number): OfflineHudFrameData | null {
     const p = this.playerFighter;
     if (!p) return null;
@@ -6592,6 +6720,7 @@ export class GameEngine {
             remainingSec: Math.max(0, Math.ceil(this.cutsceneState.duration - this.cutsceneState.timer)),
           }
         : null,
+      activeSubtitle: this.resolveOfflineSubtitleForFrame(clipTimeSec),
     };
   }
 
@@ -6803,12 +6932,43 @@ export class GameEngine {
       getTtsConfig: (): OfflineTtsConfig => this.videoExport.getTtsConfig(),
       updateTtsConfig: (patch: Partial<OfflineTtsConfig>) => this.videoExport.updateTtsConfig(patch),
       previewTtsVoice: (): Promise<TtsSynthesisResult> => this.videoExport.previewTtsVoice(),
-      generateTtsBattleScript: (): string => {
+      setCommentaryLanguage: (mode: DialogueLanguageMode) => {
+        this.dialogueDirector.setLanguageMode(mode);
+        this.videoExport.updateConfig({ commentaryLang: mode });
+      },
+      getCommentaryDeckStats: () => this.dialogueDirector.getDeckStats(),
+      reshuffleCommentaryDeck: (clearPersistedHistory = false) => {
+        this.dialogueDirector.reshuffleSessionPool(clearPersistedHistory);
+        this.commentator.reshuffle(clearPersistedHistory);
+        return this.dialogueDirector.getDeckStats();
+      },
+      generateTtsBattleScript: (langOverride?: DialogueLanguageMode): string => {
+        const lang = langOverride ?? this.videoExport.getConfig().commentaryLang;
         const hero = this.playerFighter;
-        const heroName = hero?.charDef.name || 'Kiếm Thần';
-        const rankName = hero ? getEvolutionTier(hero.evolutionTier).nameVi : 'Chiến Thần';
+        const heroName = hero?.charDef.name || (lang === 'en' ? 'Blade Master' : 'Kiếm Thần');
         const mapName = this.currentMap.name;
+        const picked = this.dialogueDirector.pickRandomExportLines(lang, 4);
+        if (picked.length >= 2) {
+          return picked
+            .slice(0, 4)
+            .map((line, idx) => {
+              const sec = idx * 4;
+              const ts = `00:${String(sec).padStart(2, '0')}`;
+              return `${ts} | ${line.text}`;
+            })
+            .join('\n');
+        }
         const activeBoss = this.enemies.enemies.find((e) => e.kind === 'boss' && e.state !== 'dead');
+        if (lang === 'en') {
+          return [
+            `00:00 | UNBELIEVABLE! ${heroName} charges straight into the battlefield of ${mapName}!`,
+            activeBoss
+              ? `00:04 | WATCH OUT! ${activeBoss.name} just dropped into ${mapName} with massive shockwaves!`
+              : `00:04 | Dozens of champions are clashing mid-air across ${mapName}!`,
+            `00:08 | Pure chaos and earth-shattering explosions everywhere right now!`,
+          ].join('\n');
+        }
+        const rankName = hero ? getEvolutionTier(hero.evolutionTier).nameVi : 'Chiến Thần';
         const bossLine = activeBoss
           ? `00:04 | DỪNG LẠI HẾT! ${activeBoss.name} vừa xuất hiện ngay giữa ${mapName}! Quá khổng lồ luôn anh em ơi!`
           : `00:04 | Một trăm cao thủ đang rượt đuổi nhau điên cuồng khắp ${mapName}, không ai kịp chớp mắt!`;
@@ -6824,15 +6984,27 @@ export class GameEngine {
         ].join('\n');
       },
       getVideoStatus: (): VideoExportStatus => this.videoExport.getStatus(this.audio.director),
+      getBackgroundRuntimeStatus: () => backgroundRuntime.getStatus(),
+      setBackgroundRuntimeEnabled: (enabled: boolean) => backgroundRuntime.setEnabled(enabled),
+      pickExportDirectory: () => backgroundRuntime.pickOutputDirectory(),
+      clearExportDirectory: () => backgroundRuntime.clearOutputDirectory(),
       clearVideoExportLogs: () => {
         this.videoExport.clearExportLogs();
       },
       startSyncedRecording: (opts: {
+        batchClipIndex?: number;
+        batchTotal?: number;
         onProgress?: (status: VideoExportStatus) => void;
         onFinished: (blob: Blob, filename: string, status: VideoExportStatus) => void;
         onError: (msg: string) => void;
       }): boolean => {
-        if (this.videoExport.getConfig().audioMode !== 'silent') {
+        const expCfg = this.videoExport.getConfig();
+        // Always reshuffle and pick fresh unseen lines from 21.5K VI / 21.5K EN deck per clip
+        this.dialogueDirector.reshuffleSessionPool(false);
+        this.commentator.reshuffle(false);
+        this.buildFreshExportSubtitleDeck(expCfg.subtitleMode, expCfg.commentaryLang, expCfg.clipDurationSec);
+
+        if (expCfg.audioMode !== 'silent') {
           if (this.audio.director.isMuted()) {
             this.audio.director.setMuted(false);
           }
@@ -6847,6 +7019,8 @@ export class GameEngine {
           director: this.audio.director,
           isSoftwareGl: this.pipeline.isSoftwareGl,
           maxRenderDim: this.pipeline.getMaxRenderDimension(),
+          batchClipIndex: opts.batchClipIndex,
+          batchTotal: opts.batchTotal,
           onApplyRenderSize: (w, h) => {
             this.pipeline.resize(w, h, this.camera);
             return () => this.onResize();
@@ -7061,7 +7235,8 @@ export class GameEngine {
                   const r = s % 60;
                   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
                 };
-                const hero = this.playerFighter?.charDef.name || 'Chiến thần';
+                const lang = this.videoExport.getConfig().commentaryLang;
+                const hero = this.playerFighter?.charDef.name || (lang === 'en' ? 'Champion' : 'Chiến thần');
                 const maxLines = Math.max(2, Math.min(20, Math.ceil(durationSec / 8)));
                 const minGapSec = durationSec > 90 ? Math.max(8, durationSec / 22) : 3.4;
                 const lines: string[] = [];
@@ -7074,85 +7249,81 @@ export class GameEngine {
                   lines.push(`${fmtTs(sec)} | ${text}`);
                 };
 
-                pushLine(
-                  0,
-                  `KHÔNG THỂ TIN NỔI anh em ơi! ${hero} vừa lao thẳng vào chảo lửa, hàng chục chiến binh bùng nổ ngay lúc này!`,
-                );
-
-                // Find standout moments directly from telemetry and cues
-                const firstBoss = telemetry.find((t) => t.bossActive && t.bossDistance < 95);
-                if (firstBoss) {
-                  pushLine(
-                    firstBoss.timeSec,
-                    `Ôi trời đất ơi! BOSS khổng lồ ngay trước mặt cách có ${Math.round(firstBoss.bossDistance)} mét, pha giao tranh nghẹt thở luôn!`,
-                  );
-                }
-
-                const firstFlip = cues.find((c) => c.kind === 'flip');
-                if (firstFlip) {
-                  pushLine(
-                    firstFlip.timeSec,
-                    `NHÀO LỘN TRÊN KHÔNG ĐỈNH CAO! ${hero} lộn một vòng ba trăm sáu mươi độ né sạch sát thương rồi phản công ngay lập tức!`,
-                  );
-                }
-
-                let peakSpeedFrame: OfflineTelemetryFrame | null = null;
-                for (const t of telemetry) {
-                  if (!peakSpeedFrame || t.speedHoriz > peakSpeedFrame.speedHoriz) peakSpeedFrame = t;
-                }
-                if (peakSpeedFrame && peakSpeedFrame.speedHoriz > 12) {
-                  pushLine(
-                    peakSpeedFrame.timeSec,
-                    `Tốc độ điên rồ ${Math.round(peakSpeedFrame.speedHoriz)} mét một giây! Camera bám sát từng khung hình mà vẫn choáng váng!`,
-                  );
-                }
-
-                const majorKills = cues.filter((c) => c.kind === 'explosion' || c.kind === 'kill');
-                if (majorKills.length > 0) {
-                  const midKill = majorKills[Math.floor(majorKills.length / 2)];
-                  pushLine(
-                    midKill.timeSec,
-                    `BÙM! Hạ gục cực gắt, sát thương nổ tung giữa bản đồ, tổng cộng ${majorKills.length} pha kết liễu cháy máy!`,
-                  );
-                }
-
-                const peakCrit = cues.find((c) => c.kind === 'crit' && c.timeSec > durationSec * 0.25);
-                if (peakCrit) {
-                  pushLine(
-                    peakCrit.timeSec,
-                    `Cú chí mạng cháy màn hình! Nhịp combat dồn dập không ai kịp thở luôn anh em ơi!`,
-                  );
-                }
-
-                if (durationSec >= 10) {
-                  const slotCount = Math.min(maxLines - lines.length, Math.floor(durationSec / 6.5));
-                  for (let i = 1; i <= slotCount; i++) {
-                    const sec = (durationSec * i) / (slotCount + 1);
-                    const snap = telemetry.find((t) => t.timeSec >= sec);
-                    if (snap && snap.activeSkill) {
-                      pushLine(
-                        sec,
-                        `${hero} tung tuyệt kỹ ${snap.activeSkill}, ${snap.nearbyEnemies} mục tiêu xung quanh rung chuyển dữ dội!`,
-                      );
-                    } else if (snap && snap.isFlying) {
-                      pushLine(
-                        sec,
-                        `Bay vút lên bầu trời săn mồi, áp lực đè nặng toàn bộ chiến trường bên dưới!`,
-                      );
-                    } else {
-                      pushLine(
-                        sec,
-                        `Pha rượt đuổi căng thẳng cực độ, ${snap ? snap.nearbyEnemies : 12} đối thủ vẫn đang bám sát không buông!`,
-                      );
-                    }
+                // Prefer fresh unseen lines sampled from the full 21.5K VI / 21.5K EN library
+                const deckLines = this.dialogueDirector.pickRandomExportLines(lang, maxLines);
+                if (deckLines.length > 0) {
+                  const slotStep = durationSec / Math.max(1, deckLines.length);
+                  for (let i = 0; i < deckLines.length && lines.length < maxLines; i++) {
+                    pushLine(i === 0 ? 0 : i * slotStep, deckLines[i].text);
                   }
-                }
-
-                if (durationSec >= 8) {
+                } else if (lang === 'en') {
                   pushLine(
-                    Math.max(2, durationSec - 4.2),
-                    `Quá mãn nhãn cho trận đại chiến này! Anh em thấy pha nào cháy nhất thì bình luận ngay nhé!`,
+                    0,
+                    `UNBELIEVABLE! ${hero} just dived straight into the battlefield with explosive clashes everywhere!`,
                   );
+                  const firstBoss = telemetry.find((t) => t.bossActive && t.bossDistance < 95);
+                  if (firstBoss) {
+                    pushLine(
+                      firstBoss.timeSec,
+                      `OH NO! A massive BOSS just appeared ${Math.round(firstBoss.bossDistance)} meters away — pure mayhem!`,
+                    );
+                  }
+                  const firstFlip = cues.find((c) => c.kind === 'flip');
+                  if (firstFlip) {
+                    pushLine(
+                      firstFlip.timeSec,
+                      `INSANE mid-air flip by ${hero}, dodging every hit and counter-striking immediately!`,
+                    );
+                  }
+                  if (durationSec >= 8) {
+                    pushLine(
+                      Math.max(2, durationSec - 4.2),
+                      `What an unforgettable war! Drop a comment for the craziest moment you just saw!`,
+                    );
+                  }
+                } else {
+                  pushLine(
+                    0,
+                    `KHÔNG THỂ TIN NỔI anh em ơi! ${hero} vừa lao thẳng vào chảo lửa, hàng chục chiến binh bùng nổ ngay lúc này!`,
+                  );
+                  const firstBoss = telemetry.find((t) => t.bossActive && t.bossDistance < 95);
+                  if (firstBoss) {
+                    pushLine(
+                      firstBoss.timeSec,
+                      `Ôi trời đất ơi! BOSS khổng lồ ngay trước mặt cách có ${Math.round(firstBoss.bossDistance)} mét, pha giao tranh nghẹt thở luôn!`,
+                    );
+                  }
+                  const firstFlip = cues.find((c) => c.kind === 'flip');
+                  if (firstFlip) {
+                    pushLine(
+                      firstFlip.timeSec,
+                      `NHÀO LỘN TRÊN KHÔNG ĐỈNH CAO! ${hero} lộn một vòng ba trăm sáu mươi độ né sạch sát thương rồi phản công ngay lập tức!`,
+                    );
+                  }
+                  let peakSpeedFrame: OfflineTelemetryFrame | null = null;
+                  for (const t of telemetry) {
+                    if (!peakSpeedFrame || t.speedHoriz > peakSpeedFrame.speedHoriz) peakSpeedFrame = t;
+                  }
+                  if (peakSpeedFrame && peakSpeedFrame.speedHoriz > 12) {
+                    pushLine(
+                      peakSpeedFrame.timeSec,
+                      `Tốc độ điên rồ ${Math.round(peakSpeedFrame.speedHoriz)} mét một giây! Camera bám sát từng khung hình mà vẫn choáng váng!`,
+                    );
+                  }
+                  const majorKills = cues.filter((c) => c.kind === 'explosion' || c.kind === 'kill');
+                  if (majorKills.length > 0) {
+                    const midKill = majorKills[Math.floor(majorKills.length / 2)];
+                    pushLine(
+                      midKill.timeSec,
+                      `BÙM! Hạ gục cực gắt, sát thương nổ tung giữa bản đồ, tổng cộng ${majorKills.length} pha kết liễu cháy máy!`,
+                    );
+                  }
+                  if (durationSec >= 8) {
+                    pushLine(
+                      Math.max(2, durationSec - 4.2),
+                      `Quá mãn nhãn cho trận đại chiến này! Anh em thấy pha nào cháy nhất thì bình luận ngay nhé!`,
+                    );
+                  }
                 }
 
                 lines.sort((a, b) => {
@@ -7234,6 +7405,8 @@ export class GameEngine {
   public dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
+    this.cancelBgTick?.();
+    this.cancelBgTick = null;
     clearTimeout(this.frameId);
 
     window.removeEventListener('keydown', this.onKeyDown);
